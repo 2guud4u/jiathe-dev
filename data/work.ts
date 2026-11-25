@@ -47,7 +47,7 @@ export const work: Card[] = [
   },
   {
     icon: Tent,
-    title: "Summer Camp Counselor",
+    title: "Engineering Summer Camp Counselor",
     description: "Cal Poly EPIC · California",
     tags: ["Jun 2022 – Jul 2022"],
   },
