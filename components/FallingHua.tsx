@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTheme } from "next-themes";
 
 const FLICKER_MS = 3200;
 const HANG_MS = 1400;
@@ -20,11 +21,13 @@ export function FallingHua() {
   const [phase, setPhase] = useState<Phase>("inplace");
   const [piece, setPiece] = useState({ left: 0, top: 0 });
   const [font, setFont] = useState<React.CSSProperties>({});
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
   const slotRef = useRef<HTMLSpanElement>(null);
   const pieceRef = useRef<HTMLSpanElement>(null);
   const dragOffset = useRef({ x: 0, y: 0 });
   useEffect(() => {
-    if (phase !== "inplace") return;
+    if (phase !== "inplace" || !isDark) return;
     const t = setTimeout(() => {
       const el = slotRef.current;
       const slot = el?.getBoundingClientRect();
@@ -35,7 +38,12 @@ export function FallingHua() {
       setPhase("hanging");
     }, FLICKER_MS);
     return () => clearTimeout(t);
-  }, [phase]);
+  }, [phase, isDark]);
+
+  useEffect(() => {
+    if (isDark || phase === "inplace") return;
+    setPhase("inplace");
+  }, [isDark, phase]);
 
   useEffect(() => {
     if (phase !== "hanging") return;
@@ -101,7 +109,7 @@ export function FallingHua() {
     <>
       <span
         ref={slotRef}
-        className={`font-normal ${phase === "restored" ? "neon-ignite" : phase === "inplace" ? "neon-flicker" : ""}`}
+        className={`font-normal ${phase === "restored" ? "neon-ignite" : phase === "inplace" && isDark ? "neon-flicker" : ""}`}
         style={{ opacity: falling ? 0.05 : undefined }}
       >
         hua
