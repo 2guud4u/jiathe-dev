@@ -22,6 +22,77 @@ body {
   background: var(--background);
   color: var(--foreground);
 }
+
+html {
+  scroll-behavior: smooth;
+}
+
+.section-rail {
+  max-height: calc(100svh - 1rem);
+  overflow-y: auto;
+}
+
+.section-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.section-label,
+.section-marker {
+  transition: opacity 180ms ease;
+}
+
+.section-label {
+  opacity: 0;
+}
+
+.section-link[aria-current="location"] {
+  color: var(--foreground);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.section-link[aria-current="location"] .section-marker {
+  width: 2px;
+  height: 1rem;
+}
+
+.section-rail[data-revealed="true"] .section-label,
+.section-rail:focus-within .section-label {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .section-label {
+    opacity: 1;
+  }
+}
+
+@media (min-width: 80rem) and (hover: hover) and (pointer: fine) {
+  .section-label {
+    opacity: 1;
+  }
+
+  .section-link {
+    font-size: 0.875rem;
+  }
+
+  .section-link[aria-current="location"] {
+    font-size: 1.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .section-label,
+  .section-marker {
+    transition: none;
+  }
+}
+
 @keyframes card-enter {
   from {
     opacity: 0;

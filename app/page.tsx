@@ -1,7 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { FallingHua } from "@/components/FallingHua";
-import { SectionTabs } from "@/components/SectionTabs";
+import { SectionNavigation } from "@/components/SectionNavigation";
 import type { Card } from "@/data/cards";
 import { hackathons, personal } from "@/data/projects";
 import { about } from "@/data/about";
@@ -74,16 +74,16 @@ function CardGrid({ cards }: { cards: Card[] }) {
 
 export default function Home() {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col px-6 pb-10 pt-18 xl:pt-20">
-      <div className="my-auto">
+    <main className="mx-auto min-h-screen w-full max-w-3xl pb-24 pl-24 pr-5 pt-16 sm:pl-28 sm:pr-8 xl:px-6 xl:pt-20">
+      <div>
       <p className="text-lg text-[var(--muted)]">Hey, I&apos;m</p>
-      <h1 className="mt-2 text-6xl font-bold tracking-tight sm:text-8xl">
+      <h1 className="mt-2 text-4xl font-bold tracking-tight sm:text-7xl md:text-8xl">
         <span className="font-bold">Jia</span>
         <FallingHua />
         <span className="font-normal"> Jiang.</span>
       </h1>
 
-      <SectionTabs
+      <SectionNavigation
         sections={[
           {
             id: "projects",
