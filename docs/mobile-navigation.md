@@ -1,20 +1,33 @@
-# Mobile section navigation
+# Section-page navigation
 
-## Layout
+## Pages and layout
 
-Projects, Education, Work, and About me form one continuous page. Cards use the centered content area without a navigation gutter: one column on phones and three columns from the small-screen breakpoint.
+The portfolio has five section pages, in order: Personal projects, Hackathons, Education, Work, and About me. Only the current page is shown. Each page repeats the full introduction above its heading and cards.
 
-The section index floats over the page while scrolling and disappears completely two seconds after scrolling stops, including its markers. Hidden navigation does not block taps on cards underneath. Touching or keyboard-focusing the index keeps it available during interaction.
+Cards keep their centered responsive layout, without a reserved navigation gutter: one column on phones and three from the small-screen breakpoint.
 
-The current section has a larger, bold label. Selecting a link scrolls to that section and supports a direct URL fragment. Personal / Hackathons remain category tabs inside Projects, with arrow-key, Home, and End navigation. Reduced-motion preferences disable smooth scrolling and index fades.
+## Boundary paging
 
-## Primary-source guidance
+Scroll normally through a page. At the start or end, a small additional outward push reveals a boundary cue naming the adjacent page and then changes pages.
 
-- [Material Design: navigation bars](https://m3.material.io/components/navigation-bar/guidelines) recommends bottom navigation for three to five main destinations on mobile or tablet, with a label and icon per destination and one destination active.
-- [Material Design: tabs](https://m3.material.io/components/tabs/guidelines) says tabs group related content at the same hierarchy level. Secondary tabs belong within a content area to establish hierarchy.
+- Downward paging enters the next page at its top.
+- Upward paging enters the previous page at its bottom.
+- One gesture can change pages only once; remaining momentum is ignored. Wheel input rearms after a brief quiet gap.
+- Reversing direction or abandoning a partial push cancels the cue.
+- A page that fits on screen still accepts outward scrolling to change pages.
+- The sequence stops at the first and last pages, without wrapping.
+- Page changes use a brief directional vertical slide; reduced motion disables it.
 
-These are application design guidelines, not a requirement that every portfolio use bottom navigation. The floating index leaves the card layout unchanged while making section navigation available during scrolling.
+## Index jumps and history
+
+The section index is transparent text over the page, without a panel, backdrop, border, shadow, or markers. It appears during scrolling and disappears completely after two idle seconds. Hidden navigation does not block cards beneath it. The current section is larger and bold; keyboard focus and touch interaction keep the links usable.
+
+Selecting an index link opens that page at its top and adds a browser-history entry. Boundary paging updates the current fragment without adding an entry. Direct fragments such as `#hackathons` and `#work` open their section page without a full-page reload. Browser Back and Forward restore the recorded visit's reading position rather than the directional paging arrival.
+
+## Scroll controls
+
+No scrollbar is shown. Scrolling remains available through wheel, trackpad, touch, and keyboard input. Arrow keys, Page Up/Down, Space, Home, and End move within the current page; the floating index provides direct keyboard-accessible page navigation.
 
 ## Verification targets
 
-Check narrow phones and desktop widths, both themes, reveal and complete dismissal after a pause, taps passing through the hidden index, category switching, keyboard focus, direct section links, and reduced-motion preferences.
+Verify long and short pages, forward/backward boundary paging, threshold cancellation, momentum locking, first/last page limits, direct links, index-history behavior, reading-position restoration, real touch input, hidden scrollbars, keyboard control, both themes, responsive card widths, and reduced motion.

@@ -1,197 +1,403 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { BoundaryGesture, type BoundaryFeedback, type Direction } from "./boundary-gesture";
 
-type SectionChild = {
-  id: string;
-  label: string;
-  content: ReactNode;
+type Section = { id: string; label: string; content: ReactNode };
+type NavigationMode = "initial" | "index" | "boundary" | "history";
+type SectionVisit = { key: string; id: string; top: number };
+type PageView = {
+  index: number;
+  position: number | "end";
+  direction: Direction | 0;
+  revision: number;
+  focus: boolean;
 };
 
-type Section = {
-  id: string;
-  label: string;
-  // Sections with categories render their children instead of content.
-  content?: ReactNode;
-  children?: SectionChild[];
-};
-
-function SectionContent({ section }: { section: Section }) {
-  const [selected, setSelected] = useState(section.children?.[0]?.id);
-  const children = section.children;
-  if (!children?.length) return section.content;
-
-  const current = children.find((child) => child.id === selected) ?? children[0];
-
-  return (
-    <>
-      <div
-        role="tablist"
-        aria-label={`${section.label} categories`}
-        className="mb-6 flex flex-wrap gap-1 border-b border-[var(--border)]"
-      >
-        {children.map((child, index) => (
-          <button
-            key={child.id}
-            type="button"
-            role="tab"
-            id={`tab-${section.id}-${child.id}`}
-            aria-selected={child.id === current.id}
-            aria-controls={`panel-${section.id}-${child.id}`}
-            tabIndex={child.id === current.id ? 0 : -1}
-            onClick={() => setSelected(child.id)}
-            onKeyDown={(event) => {
-              let next: number;
-              switch (event.key) {
-                case "ArrowRight":
-                  next = (index + 1) % children.length;
-                  break;
-                case "ArrowLeft":
-                  next = (index - 1 + children.length) % children.length;
-                  break;
-                case "Home":
-                  next = 0;
-                  break;
-                case "End":
-                  next = children.length - 1;
-                  break;
-                default:
-                  return;
-              }
-              event.preventDefault();
-              setSelected(children[next].id);
-              document.getElementById(`tab-${section.id}-${children[next].id}`)?.focus();
-            }}
-            className={`min-h-11 border-b-2 px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${
-              child.id === current.id
-                ? "border-current font-semibold text-[var(--foreground)]"
-                : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
-            }`}
-          >
-            {child.label}
-          </button>
-        ))}
-      </div>
-      {children.map((child) => (
-        <div
-          key={child.id}
-          role="tabpanel"
-          id={`panel-${section.id}-${child.id}`}
-          aria-labelledby={`tab-${section.id}-${child.id}`}
-          tabIndex={0}
-          hidden={child.id !== current.id}
-        >
-          {child.content}
-        </div>
-      ))}
-    </>
-  );
-}
-
-export function SectionNavigation({ sections }: { sections: Section[] }) {
-  const [active, setActive] = useState(sections.at(0)?.id);
+export function SectionNavigation({
+  sections,
+  introduction,
+}: {
+  sections: Section[];
+  introduction: ReactNode;
+}) {
+  const [view, setView] = useState<PageView>({
+    index: 0, position: 0, direction: 0, revision: 0, focus: false,
+  });
   const [revealed, setRevealed] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const [cue, setCue] = useState<BoundaryFeedback | null>(null);
+  const [gesture] = useState(() => new BoundaryGesture());
+  const [visits] = useState(() => new Map<string, SectionVisit>());
+  const currentVisit = useRef<SectionVisit | null>(null);
+  const viewportRef = useRef<HTMLElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const activeRef = useRef(0);
+  const pendingRef = useRef(false);
+  const initializedRef = useRef(false);
+  const heldRef = useRef(false);
   const hideTimer = useRef<number | undefined>(undefined);
-  const railPressed = useRef(false);
+  const cueTimer = useRef<number | undefined>(undefined);
+  const historyTimer = useRef<number | undefined>(undefined);
+  const handoffTimer = useRef<number | undefined>(undefined);
 
   const reveal = useCallback(() => {
     setRevealed(true);
     clearTimeout(hideTimer.current);
-    if (!railPressed.current) {
+    if (!heldRef.current) {
       hideTimer.current = window.setTimeout(() => setRevealed(false), 2000);
     }
   }, []);
 
-  const releaseRail = () => {
-    if (!railPressed.current) return;
-    railPressed.current = false;
+  const holdControls = useCallback((held: boolean) => {
+    heldRef.current = held;
     reveal();
-  };
-
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    const elements = Array.from(container.querySelectorAll<HTMLElement>(":scope > section"));
-    let frame = 0;
-
-    const updateActive = () => {
-      frame = 0;
-      let current = elements.at(0)?.id;
-      for (const element of elements) {
-        if (element.getBoundingClientRect().top > window.innerHeight / 3) break;
-        current = element.id;
-      }
-      setActive(current);
-    };
-
-    const scheduleUpdate = () => {
-      if (!frame) frame = requestAnimationFrame(updateActive);
-    };
-    const onScroll = () => {
-      reveal();
-      scheduleUpdate();
-    };
-
-    const observer = new ResizeObserver(scheduleUpdate);
-    observer.observe(container);
-    for (const element of elements) observer.observe(element);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", scheduleUpdate);
-    scheduleUpdate();
-
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", scheduleUpdate);
-      cancelAnimationFrame(frame);
-      clearTimeout(hideTimer.current);
-    };
   }, [reveal]);
 
+  const releaseControls = () => {
+    if (heldRef.current) holdControls(false);
+  };
+
+  const clearCue = useCallback(() => {
+    clearTimeout(cueTimer.current);
+    setCue(null);
+  }, []);
+
+  const rememberPosition = useCallback(() => {
+    if (viewportRef.current && currentVisit.current && !pendingRef.current) {
+      currentVisit.current.top = viewportRef.current.scrollTop;
+    }
+  }, []);
+
+  const saveVisit = useCallback(() => {
+    clearTimeout(historyTimer.current);
+    rememberPosition();
+    const visit = currentVisit.current;
+    const recorded = window.history.state?.portfolioVisit as SectionVisit | undefined;
+    if (!visit || recorded?.key !== visit.key) return;
+    if (recorded.id === visit.id && recorded.top === visit.top) return;
+    window.history.replaceState(
+      { ...window.history.state, portfolioVisit: visit }, "", `#${visit.id}`,
+    );
+  }, [rememberPosition]);
+
+  const navigate = useCallback((
+    index: number,
+    mode: NavigationMode,
+    position: number | "end" = 0,
+  ) => {
+    const previous = activeRef.current;
+    clearTimeout(handoffTimer.current);
+    handoffTimer.current = undefined;
+    clearTimeout(historyTimer.current);
+    pendingRef.current = false;
+    if (mode !== "history" && mode !== "initial") saveVisit();
+    pendingRef.current = true;
+    activeRef.current = index;
+    clearCue();
+    if (mode !== "initial") {
+      gesture.lock(performance.now());
+      reveal();
+    }
+    const recorded = window.history.state?.portfolioVisit as SectionVisit | undefined;
+    const visit = {
+      key: mode === "index" || (mode !== "boundary" && recorded?.id !== sections[index].id)
+        ? crypto.randomUUID() : recorded?.key ?? crypto.randomUUID(),
+      id: sections[index].id,
+      top: position === "end" ? 0 : position,
+    };
+    currentVisit.current = visit;
+    visits.set(visit.key, visit);
+    const state = { ...window.history.state, portfolioVisit: visit };
+    if (mode === "index") {
+      window.history.pushState(state, "", `#${visit.id}`);
+    } else {
+      window.history.replaceState(state, "", `#${visit.id}`);
+    }
+    setView((current) => ({
+      index, position,
+      direction: mode === "initial" ? 0 : index >= previous ? 1 : -1,
+      revision: current.revision + 1,
+      focus: mode !== "initial",
+    }));
+  }, [clearCue, gesture, reveal, saveVisit, sections, visits]);
+
+  useLayoutEffect(() => {
+    if (initializedRef.current) return;
+    initializedRef.current = true;
+    const index = Math.max(0, sections.findIndex((section) => `#${section.id}` === location.hash));
+    const visit = window.history.state?.portfolioVisit;
+    navigate(index, "initial", visit?.id === sections[index].id ? visit.top : 0);
+  }, [navigate, sections]);
+
+  useLayoutEffect(() => {
+    if (view.index !== activeRef.current) return;
+    const viewport = viewportRef.current;
+    const content = contentRef.current;
+    if (!viewport || !content) return;
+    viewport.scrollTo({
+      top: view.position === "end" ? viewport.scrollHeight - viewport.clientHeight : view.position,
+      behavior: "instant",
+    });
+    pendingRef.current = false;
+    saveVisit();
+    if (view.focus) viewport.focus({ preventScroll: true });
+    if (!view.direction || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const animation = content.animate(
+      [
+        { transform: `translateY(${view.direction * 48}px)`, opacity: 0.65 },
+        { transform: "translateY(0)", opacity: 1 },
+      ],
+      { duration: 220, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" },
+    );
+    return () => animation.cancel();
+  }, [saveVisit, view]);
+
+  useEffect(() => {
+    const restoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    const onLocation = (event: Event) => {
+      clearTimeout(historyTimer.current);
+      rememberPosition();
+      const index = Math.max(0, sections.findIndex((section) => `#${section.id}` === location.hash));
+      if (event.type === "hashchange" && index === activeRef.current) return;
+      const visit = window.history.state?.portfolioVisit as SectionVisit | undefined;
+      const top = visit?.id === sections[index].id
+        ? visits.get(visit.key)?.top ?? visit.top : 0;
+      navigate(index, "history", top);
+    };
+    window.addEventListener("popstate", onLocation);
+    window.addEventListener("hashchange", onLocation);
+    window.addEventListener("pagehide", saveVisit);
+    return () => {
+      window.history.scrollRestoration = restoration;
+      window.removeEventListener("popstate", onLocation);
+      window.removeEventListener("hashchange", onLocation);
+      window.removeEventListener("pagehide", saveVisit);
+    };
+  }, [navigate, rememberPosition, saveVisit, sections, visits]);
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    let touch: { id: number; x: number; y: number } | null = null;
+    let touchTarget: EventTarget | null = null;
+    let resumeFrame = 0;
+
+    const detachTouch = () => {
+      touchTarget?.removeEventListener("touchmove", onTouchMove as EventListener);
+      touchTarget?.removeEventListener("touchend", onTouchEnd);
+      touchTarget?.removeEventListener("touchcancel", onTouchEnd);
+      touchTarget = null;
+    };
+
+    const onScroll = () => {
+      reveal();
+      rememberPosition();
+      clearTimeout(historyTimer.current);
+      historyTimer.current = window.setTimeout(saveVisit, 180);
+    };
+
+    const applyInput = (delta: number, source: "wheel" | "touch") => {
+      reveal();
+      if (pendingRef.current) return true;
+      const index = activeRef.current;
+      const maximum = viewport.scrollHeight - viewport.clientHeight;
+      let edge: Direction | null = null;
+      if (delta < 0 && viewport.scrollTop <= 1 && index > 0) edge = -1;
+      if (delta > 0 && viewport.scrollTop >= maximum - 1 && index < sections.length - 1) edge = 1;
+      const feedback = gesture.feed(delta, edge, performance.now(), source);
+      if (feedback) {
+        clearTimeout(cueTimer.current);
+        setCue(feedback);
+        if (feedback.commit) {
+          rememberPosition();
+          pendingRef.current = true;
+          // Cancel the native pan before the touched content is replaced.
+          if (source === "touch") viewport.style.overflowY = "hidden";
+          // Paint even a one-event touch cue before starting the page handoff.
+          handoffTimer.current = window.setTimeout(() => {
+            handoffTimer.current = undefined;
+            navigate(index + feedback.direction, "boundary", feedback.direction === 1 ? 0 : "end");
+          }, 100);
+        } else {
+          cueTimer.current = window.setTimeout(() => {
+            gesture.cancelPush();
+            clearCue();
+          }, 650);
+        }
+        return true;
+      }
+      if (gesture.isLocked(source)) return true;
+      clearCue();
+      return edge !== null;
+    };
+
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.metaKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      if (event.target instanceof Element) {
+        if (event.target.closest("input, textarea, select, [contenteditable=true]")) return;
+        const control = event.target.closest<HTMLElement>("[data-page-control]");
+        if (control && control.scrollHeight > control.clientHeight) return;
+      }
+      const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1);
+      if (!delta) return;
+      event.preventDefault();
+      if (!applyInput(delta, "wheel")) viewport.scrollBy({ top: delta, behavior: "instant" });
+    };
+
+    const onTouchStart = (event: TouchEvent) => {
+      detachTouch();
+      cancelAnimationFrame(resumeFrame);
+      resumeFrame = 0;
+      viewport.style.overflowY = "";
+      if (event.touches.length !== 1) {
+        onTouchEnd(event);
+        return;
+      }
+      const point = event.touches[0];
+      touch = { id: point.identifier, x: point.clientX, y: point.clientY };
+      gesture.beginTouch();
+      if (handoffTimer.current === undefined) clearCue();
+      // Touch events keep their original target even after that page is removed.
+      touchTarget = event.target;
+      touchTarget?.addEventListener("touchmove", onTouchMove as EventListener, { passive: false });
+      touchTarget?.addEventListener("touchend", onTouchEnd, { passive: false });
+      touchTarget?.addEventListener("touchcancel", onTouchEnd, { passive: false });
+    };
+    const onTouchMove = (event: TouchEvent) => {
+      if (!touch) return;
+      if (event.touches.length !== 1) {
+        onTouchEnd(event);
+        return;
+      }
+      const point = event.touches[0];
+      if (point.identifier !== touch.id) return;
+      const delta = touch.y - point.clientY;
+      const horizontal = Math.abs(touch.x - point.clientX) > Math.abs(delta);
+      touch.x = point.clientX;
+      touch.y = point.clientY;
+      if (horizontal || !delta) return;
+      if (applyInput(delta, "touch") && event.cancelable) event.preventDefault();
+    };
+    const onTouchEnd = (event: Event) => {
+      const cancelledPan = viewport.style.overflowY === "hidden";
+      if (cancelledPan && event.cancelable) event.preventDefault();
+      detachTouch();
+      touch = null;
+      gesture.endTouch();
+      if (handoffTimer.current === undefined) clearCue();
+      if (cancelledPan) {
+        // Keep the old native pan cancelled through the browser's release frame.
+        resumeFrame = requestAnimationFrame(() => {
+          resumeFrame = requestAnimationFrame(() => {
+            resumeFrame = 0;
+            viewport.style.overflowY = "";
+          });
+        });
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.target instanceof Element && event.target.closest("input, textarea, select, button, a, [contenteditable=true]")) return;
+      let delta: number;
+      switch (event.key) {
+        case "ArrowDown": delta = 40; break;
+        case "ArrowUp": delta = -40; break;
+        case "PageDown": delta = viewport.clientHeight * 0.9; break;
+        case "PageUp": delta = -viewport.clientHeight * 0.9; break;
+        case " ": delta = viewport.clientHeight * (event.shiftKey ? -0.9 : 0.9); break;
+        case "Home":
+        case "End":
+          event.preventDefault();
+          clearCue();
+          reveal();
+          viewport.scrollTo({ top: event.key === "Home" ? 0 : viewport.scrollHeight, behavior: "instant" });
+          return;
+        default: return;
+      }
+      event.preventDefault();
+      if (!applyInput(delta, "wheel")) viewport.scrollBy({ top: delta, behavior: "instant" });
+    };
+
+    viewport.addEventListener("scroll", onScroll, { passive: true });
+    viewport.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      viewport.removeEventListener("scroll", onScroll);
+      viewport.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", onKeyDown);
+      detachTouch();
+      viewport.style.overflowY = "";
+      cancelAnimationFrame(resumeFrame);
+      clearTimeout(hideTimer.current);
+      clearTimeout(cueTimer.current);
+      clearTimeout(historyTimer.current);
+      clearTimeout(handoffTimer.current);
+    };
+  }, [clearCue, gesture, navigate, rememberPosition, reveal, saveVisit, sections]);
+
+  const current = sections[view.index];
+  const adjacent = cue && sections[view.index + cue.direction];
+
   return (
-    <div ref={containerRef} className="mt-16 space-y-24 sm:space-y-32">
+    <div className="section-pager">
+      <main
+        ref={viewportRef}
+        id="section-viewport"
+        tabIndex={0}
+        aria-labelledby={`heading-${current.id}`}
+        className="section-viewport focus:outline-none"
+      >
+        <div ref={contentRef} className="section-page mx-auto min-h-full w-full max-w-3xl px-6 pb-24 pt-16 xl:pt-20" data-page={current.id}>
+          {introduction}
+          <section id={`page-${current.id}`} className="mt-16">
+            <h2 id={`heading-${current.id}`} className="mb-6 text-2xl font-semibold tracking-tight">
+              {current.label}
+            </h2>
+            {current.content}
+          </section>
+        </div>
+      </main>
+
       <nav
         aria-label="Sections"
+        data-page-control
         data-revealed={revealed}
-        className="section-rail fixed left-3 top-1/2 z-20 w-40 -translate-y-1/2 sm:left-6"
-        onPointerDown={() => {
-          railPressed.current = true;
-          reveal();
-        }}
-        onPointerUp={releaseRail}
-        onPointerCancel={releaseRail}
-        onPointerLeave={releaseRail}
+        className="section-rail fixed left-3 top-1/2 z-20 w-44 -translate-y-1/2 sm:left-6"
+        onPointerDown={() => holdControls(true)}
+        onPointerUp={releaseControls}
+        onPointerCancel={releaseControls}
+        onPointerLeave={releaseControls}
         onFocusCapture={reveal}
         onBlurCapture={reveal}
       >
-        {sections.map((section) => (
+        {sections.map((section, index) => (
           <a
             key={section.id}
             href={`#${section.id}`}
-            aria-current={active === section.id ? "location" : undefined}
-            className="section-link relative flex min-h-11 items-center pl-5 pr-2 text-sm text-[var(--muted)] transition-colors hover:text-[var(--foreground)]"
+            aria-current={index === view.index ? "page" : undefined}
+            onClick={(event) => {
+              if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              navigate(index, "index");
+            }}
+            className="section-link flex min-h-11 items-center pr-2 text-sm text-[var(--muted)] transition-colors hover:text-[var(--foreground)]"
           >
-            <span aria-hidden="true" className="section-marker absolute left-2 h-1 w-1 rounded-full bg-current" />
-            <span>{section.label}</span>
+            {section.label}
           </a>
         ))}
       </nav>
 
-      {sections.map((section) => (
-        <section
-          key={section.id}
-          id={section.id}
-          aria-labelledby={`heading-${section.id}`}
-          tabIndex={-1}
-          className="scroll-mt-8 last:min-h-[calc(100svh-2rem)] focus:outline-none"
-        >
-          <h2 id={`heading-${section.id}`} className="mb-6 text-2xl font-semibold tracking-tight">
-            {section.label}
-          </h2>
-          <SectionContent section={section} />
-        </section>
-      ))}
+      {cue && adjacent && (
+        <div className="boundary-cue" data-direction={cue.direction} role="status">
+          <span>{cue.direction === 1 ? "Next" : "Previous"} · {adjacent.label}</span>
+          <span className="boundary-cue-track" aria-hidden="true">
+            <span style={{ width: `${cue.progress * 100}%` }} />
+          </span>
+        </div>
+      )}
     </div>
   );
 }

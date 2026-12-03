@@ -23,19 +23,63 @@ body {
   color: var(--foreground);
 }
 
-html {
-  scroll-behavior: smooth;
+.section-pager {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.section-viewport {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+}
+
+.section-viewport::-webkit-scrollbar,
+.section-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.boundary-cue {
+  position: fixed;
+  left: 50%;
+  bottom: 1.5rem;
+  z-index: 40;
+  width: max-content;
+  max-width: calc(100% - 4rem);
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--foreground);
+  transform: translateX(-50%);
+  pointer-events: none;
+  font-size: 0.875rem;
+}
+
+.boundary-cue[data-direction="-1"] {
+  top: 1.5rem;
+  bottom: auto;
+}
+
+.boundary-cue-track {
+  display: block;
+  height: 2px;
+  margin-top: 0.5rem;
+  background: var(--border);
+}
+
+.boundary-cue-track > span {
+  display: block;
+  height: 100%;
+  background: var(--foreground);
 }
 
 .section-rail {
+  scrollbar-width: none;
   max-height: calc(100svh - 1rem);
   overflow-y: auto;
-  padding: 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  background: color-mix(in srgb, var(--background) 94%, transparent);
-  box-shadow: 0 6px 24px color-mix(in srgb, var(--foreground) 12%, transparent);
-  backdrop-filter: blur(12px);
   opacity: 0;
   pointer-events: none;
   transition: opacity 180ms ease;
@@ -53,23 +97,14 @@ html {
 }
 
 
-.section-link[aria-current="location"] {
+.section-link[aria-current="page"] {
   color: var(--foreground);
   font-size: 1.25rem;
   font-weight: 600;
 }
 
-.section-link[aria-current="location"] .section-marker {
-  width: 2px;
-  height: 1rem;
-}
-
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
   .section-rail {
     transition: none;
   }

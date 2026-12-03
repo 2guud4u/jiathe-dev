@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build"
+    "build": "next build",
+    "test": "node --test components/boundary-gesture.test.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.58.0",

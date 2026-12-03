@@ -74,31 +74,28 @@ function CardGrid({ cards }: { cards: Card[] }) {
 
 export default function Home() {
   return (
-    <main className="mx-auto min-h-screen w-full max-w-3xl px-6 pb-24 pt-16 xl:pt-20">
-      <p className="text-lg text-[var(--muted)]">Hey, I&apos;m</p>
-      <h1 className="mt-2 text-6xl font-bold tracking-tight sm:text-8xl">
-        <span className="font-bold">Jia</span>
-        <FallingHua />
-        <span className="font-normal"> Jiang.</span>
-      </h1>
-
+    <>
       <SectionNavigation
+        introduction={
+          <>
+            <p className="text-lg text-[var(--muted)]">Hey, I&apos;m</p>
+            <h1 className="mt-2 text-6xl font-bold tracking-tight sm:text-8xl">
+              <span className="font-bold">Jia</span>
+              <FallingHua />
+              <span className="font-normal"> Jiang.</span>
+            </h1>
+          </>
+        }
         sections={[
           {
-            id: "projects",
-            label: "Projects",
-            children: [
-              {
-                id: "personal",
-                label: "Personal",
-                content: <CardGrid cards={personal} />,
-              },
-              {
-                id: "hackathons",
-                label: "Hackathons",
-                content: <CardGrid cards={hackathons} />,
-              },
-            ],
+            id: "personal",
+            label: "Personal projects",
+            content: <CardGrid cards={personal} />,
+          },
+          {
+            id: "hackathons",
+            label: "Hackathons",
+            content: <CardGrid cards={hackathons} />,
           },
           {
             id: "education",
@@ -119,6 +116,6 @@ export default function Home() {
       />
 
       <ThemeToggle />
-    </main>
+    </>
   );
 }
