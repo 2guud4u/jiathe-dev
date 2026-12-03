@@ -229,9 +229,10 @@ export function SectionNavigation({
       if (delta < 0 && viewport.scrollTop <= 1 && index > 0) edge = -1;
       if (delta > 0 && viewport.scrollTop >= maximum - 1 && index < sections.length - 1) edge = 1;
       const now = performance.now();
-      // The post-change window blocks another page change only; the
-      // destination keeps scrolling, and ignored events never extend it.
-      if (gesture.isSuppressed(source, now)) return edge === null;
+      // After a page change the gesture's residual velocity is reset:
+      // outward input is swallowed for a fixed window that discarded
+      // events can never extend, then normal scrolling resumes.
+      if (gesture.isSuppressed(source, now)) return true;
       if (edge === null) {
         renderCue(null);
         gesture.cancelPush();
@@ -376,8 +377,8 @@ export function SectionNavigation({
         className="section-viewport focus:outline-none"
       >
         <div ref={contentRef} className="section-page mx-auto min-h-full w-full max-w-3xl px-6 pb-24 pt-16 xl:pt-20" data-page={current.id}>
-          {introduction}
-          <section id={`page-${current.id}`} className="mt-16">
+          {view.index === 0 && introduction}
+          <section id={`page-${current.id}`} className={view.index === 0 ? "mt-16" : ""}>
             <h2 id={`heading-${current.id}`} className="mb-6 text-2xl font-semibold tracking-tight">
               {current.label}
             </h2>

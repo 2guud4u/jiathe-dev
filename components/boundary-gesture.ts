@@ -95,18 +95,6 @@ export class BoundaryGesture {
     };
   }
 
-  /** Current push state without advancing decay; null when inactive. */
-  peek(): BoundaryFeedback | null {
-    if (this.direction === null || this.push <= 0) return null;
-    const progress = 1 - Math.exp(-this.push / (FULL_PUSH_PX / 2));
-    return {
-      direction: this.direction,
-      progress: Math.round(progress * 1000) / 1000,
-      pull: Math.round(MAX_PULL_PX * progress * 10) / 10,
-      commit: false,
-    };
-  }
-
   /** A fresh deliberate touch is a new intent: rearm touch and end the
    * wheel window early. */
   beginTouch(now: number): void {
