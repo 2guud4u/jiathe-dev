@@ -13,7 +13,7 @@ export const FULL_PUSH_PX = 175;
 /** Cap per event so one large fling cannot skip the fill. */
 export const MAX_INPUT_CONTRIBUTION_PX = 120;
 /** Page displacement at full progress. */
-export const MAX_PULL_PX = 64;
+export const MAX_PULL_PX = 225;
 /** Exponential decay time constant for an abandoned push. */
 const DECAY_TAU_MS = 500;
 const ZERO_PUSH_PX = 3;

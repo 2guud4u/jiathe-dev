@@ -25,7 +25,7 @@ function CardGrid({ cards }: { cards: Card[] }) {
             <div className="flex items-center justify-between">
               <Icon className="h-6 w-6 text-[var(--muted)]" />
               {card.url && (
-                <ArrowUpRight className="h-4 w-4 text-[var(--muted)] opacity-0 transition-opacity group-hover:opacity-100" />
+                <ArrowUpRight className="h-4 w-4 text-[var(--muted)]" />
               )}
             </div>
             <h3 className="mt-4 font-semibold">{card.title}</h3>
