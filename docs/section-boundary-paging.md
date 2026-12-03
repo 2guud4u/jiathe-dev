@@ -86,10 +86,13 @@ bounded so discarded input can never extend it.
   decay when input stops; the page also eases back toward rest.
 - The page itself moves with the push (elastic page pull alongside the
   preview and bar), matching the chosen "elastic page + preview" direction.
-- After a page change, the residual gesture is swallowed for a fixed 250ms
-  window measured from the navigation itself (discarded wheel events can
-  never extend it), then scrolling and metering resume; for touch, the next
-  touchstart ends it. This resets scroll velocity without click-to-unlock.
+- After a page change the new page comes to rest at zero velocity: the
+  crossing gesture's residual stream is dropped while it keeps arriving
+  (that drop IS the stopping point — the destination never flings), and
+  scrolling resumes with the next deliberate gesture — after GESTURE_GAP_MS
+  of wheel/keyboard silence, or on the next touchstart. A hard cap
+  (REST_MAX_MS) releases the page even mid-stream so no input source can be
+  starved indefinitely. This replaces the earlier fixed 250ms swallow.
 - Preview clicks behave like index clicks: immediate navigation plus a history
   entry.
 - Backward paging mirrors the pattern at the top; the sequence still stops at
@@ -106,6 +109,7 @@ bounded so discarded input can never extend it.
   entry, like an index click). It gets a screen-reader accessible name
   ("Next section: Education") even without visible text.
 - Appears only while a boundary push is active.
-- Velocity reset after a page change: 250ms measured from the navigation
-  itself (discarded wheel events can never extend it); for touch, the next
-  touchstart ends it.
+- Velocity reset after a page change: the destination rests at zero
+  velocity while the crossing gesture's stream keeps arriving; the next
+  deliberate gesture scrolls (gap for wheel/keyboard, touchstart for touch),
+  with REST_MAX_MS as an anti-starvation cap.

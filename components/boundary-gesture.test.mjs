@@ -3,9 +3,10 @@ import test from 'node:test';
 import {
   BoundaryGesture,
   FULL_PUSH_PX,
+  GESTURE_GAP_MS,
   MAX_INPUT_CONTRIBUTION_PX,
   MAX_PULL_PX,
-  RETRIGGER_MS,
+  REST_MAX_MS,
 } from './boundary-gesture.ts';
 
 const SCALE = FULL_PUSH_PX / 2;
@@ -83,27 +84,31 @@ test('abandoned progress decays exponentially to zero', () => {
   assert.equal(gesture.tick(now), null);
 });
 
-test('a committed wheel push suppresses changes until the fixed window ends', () => {
+test('a committed wheel push pins the page while the stream keeps arriving', () => {
   const gesture = new BoundaryGesture();
   cross(gesture, 1, 'wheel', 0);
-  assert.equal(gesture.isSuppressed('wheel', RETRIGGER_MS - 1), true);
-  assert.equal(gesture.isSuppressed('wheel', RETRIGGER_MS), false);
+  assert.equal(gesture.isSuppressed('wheel', 100), true);
+  // The stream keeps arriving within the gap, so the page stays at rest.
+  assert.equal(gesture.isSuppressed('wheel', 200), true);
+  // A quiet gap longer than GESTURE_GAP_MS ends the rest.
+  assert.equal(gesture.isSuppressed('wheel', 400), false);
 });
 
-test('continuous discarded wheel input cannot extend the suppression', () => {
+test('a continuous stream is held at rest but never longer than the cap', () => {
   const gesture = new BoundaryGesture();
   cross(gesture, 1, 'wheel', 0);
-  for (let now = 50; now < RETRIGGER_MS; now += 50) {
+  for (let now = 50; now < REST_MAX_MS; now += 50) {
     assert.equal(gesture.feed(step, 1, now, 'wheel'), null);
     assert.equal(gesture.isSuppressed('wheel', now), true);
   }
-  assert.equal(gesture.isSuppressed('wheel', RETRIGGER_MS), false);
+  // Even mid-stream, the hard cap releases the page so no source starves.
+  assert.equal(gesture.isSuppressed('wheel', REST_MAX_MS), false);
   const small = step / 3;
-  const feedback = gesture.feed(small, 1, RETRIGGER_MS, 'wheel');
+  const feedback = gesture.feed(small, 1, REST_MAX_MS, 'wheel');
   assert.ok(feedback && feedback.direction === 1 && !feedback.commit,
     'rearmed with zero progress');
   assert.equal(feedback.progress, rounded(small),
-    'suppressed events accumulated nothing');
+    'dropped events accumulated nothing');
 });
 
 test('direction reversal restarts the push', () => {
@@ -141,13 +146,14 @@ test('an abandoned touch rearms without any new touchstart', () => {
   assert.equal(gesture.isSuppressed('touch', 0), false);
 });
 
-test('explicit navigation suppresses both sources; touchstart rearms only touch', () => {
+test('navigation pins only the landing source; a new touch rearms touch', () => {
   const gesture = new BoundaryGesture();
   gesture.suppress(100);
   assert.equal(gesture.isSuppressed('wheel', 100), true);
+  assert.equal(gesture.isSuppressed('touch', 100), false,
+    'a wheel landing does not pin touch');
+  gesture.suppress(100, 'touch');
   assert.equal(gesture.isSuppressed('touch', 100), true);
   gesture.beginTouch(120);
   assert.equal(gesture.isSuppressed('touch', 120), false);
-  assert.equal(gesture.isSuppressed('wheel', 120), false,
-    'a deliberate touch ends the wheel window early');
 });

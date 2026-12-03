@@ -17,10 +17,12 @@ export const MAX_PULL_PX = 64;
 /** Exponential decay time constant for an abandoned push. */
 const DECAY_TAU_MS = 500;
 const ZERO_PUSH_PX = 3;
-/** Fixed wall-clock window after a page change during which another page
- * *change* is blocked; scrolling is never blocked. Discarded input can
- * never extend it. */
-export const RETRIGGER_MS = 250;
+/** Input gap that ends the post-page-change rest: silence this long means
+ * the crossing gesture is over, and the next input is a new gesture. */
+export const GESTURE_GAP_MS = 150;
+/** Hard cap on the rest window even while a stream keeps arriving, so no
+ * input source can be starved indefinitely. */
+export const REST_MAX_MS = 1500;
 
 type InputSource = 'wheel' | 'touch';
 
@@ -29,7 +31,9 @@ export class BoundaryGesture {
   private push = 0;
   private source: InputSource | null = null;
   private lastInput = -Infinity;
-  private wheelSuppressedUntil = -Infinity;
+  private restActive = false;
+  private restAnchor = -Infinity;
+  private restLastInput = -Infinity;
   private touchSuppressed = false;
 
   feed(
@@ -62,18 +66,29 @@ export class BoundaryGesture {
       commit,
     };
     if (commit) {
-      if (source === 'wheel') this.wheelSuppressedUntil = now + RETRIGGER_MS;
-      else this.touchSuppressed = true;
+      if (source === 'touch') this.touchSuppressed = true;
+      else this.beginRest(now);
       // The crossing consumes the push: leftovers never prefill the next one.
       this.cancelPush();
     }
     return feedback;
   }
 
-  /** True while another page change is suppressed for this source. */
+  /** True while wheel input after a page change is dropped (the page is
+   * at rest). Calling this records the event's arrival: a continuous
+   * stream keeps the page at rest — that IS the stop — until the gesture
+   * ends. Rest ends after GESTURE_GAP_MS of silence, or unconditionally
+   * at REST_MAX_MS so no stream can starve the page. */
   isSuppressed(source: InputSource, now: number): boolean {
-    return source === 'wheel' ? now < this.wheelSuppressedUntil
-      : this.touchSuppressed;
+    if (source === 'touch') return this.touchSuppressed;
+    if (!this.restActive) return false;
+    if (now - this.restLastInput < GESTURE_GAP_MS
+      && now - this.restAnchor < REST_MAX_MS) {
+      this.restLastInput = now;
+      return true;
+    }
+    this.restActive = false;
+    return false;
   }
 
   /** Decay an abandoned push; returns the state to render, or null when
@@ -95,13 +110,13 @@ export class BoundaryGesture {
     };
   }
 
-  /** A fresh deliberate touch is a new intent: rearm touch and end the
-   * wheel window early. */
+  /** A fresh deliberate touch is a new intent: it ends any rest, and only
+   * its own gesture counts afterward. */
   beginTouch(now: number): void {
     this.cancelPush();
     this.source = 'touch';
     this.touchSuppressed = false;
-    this.wheelSuppressedUntil = Math.min(this.wheelSuppressedUntil, now);
+    this.restActive = false;
   }
 
   /** The active touch ended without crossing; touch paging is live again. */
@@ -109,12 +124,23 @@ export class BoundaryGesture {
     this.touchSuppressed = false;
   }
 
-  /** After any page change: block another change (both sources) for a fixed
-   * window measured from this call, so ignored events cannot renew it. */
-  suppress(now: number): void {
+  /** Start the post-page-change rest: the page is pinned at its new
+   * position (velocity zero) while the crossing gesture's stream keeps
+   * arriving; the next deliberate gesture after the gap starts scrolling.
+   * Touch rests end only on the next touchstart, never on a timer. */
+  private beginRest(now: number): void {
+    this.restActive = true;
+    this.restAnchor = now;
+    this.restLastInput = now;
+  }
+
+  /** After any page change: pin the page for this source. A fresh touch
+   * ends the touch rest; wheel/keyboard rest ends with the gesture gap or
+   * at REST_MAX_MS, whichever comes first. */
+  suppress(now: number, source: InputSource = 'wheel'): void {
     this.cancelPush();
-    this.wheelSuppressedUntil = now + RETRIGGER_MS;
-    this.touchSuppressed = true;
+    if (source === 'touch') this.touchSuppressed = true;
+    else this.beginRest(now);
   }
 
   cancelPush(): void {

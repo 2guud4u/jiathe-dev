@@ -106,6 +106,7 @@ function PagedSections({
   const viewportRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef(0);
+  const lastInputSource = useRef<"wheel" | "touch">("wheel");
   const pendingRef = useRef(false);
   const initializedRef = useRef(false);
   const heldRef = useRef(false);
@@ -164,7 +165,7 @@ function PagedSections({
     setCue(null);
     contentRef.current?.style.setProperty("--boundary-pull", "0px");
     if (mode !== "initial") {
-      gesture.suppress(performance.now());
+      gesture.suppress(performance.now(), lastInputSource.current);
       reveal();
     }
     const recorded = window.history.state?.portfolioVisit as SectionVisit | undefined;
@@ -295,6 +296,7 @@ function PagedSections({
     };
 
     const applyInput = (delta: number, source: "wheel" | "touch") => {
+      lastInputSource.current = source;
       reveal();
       if (pendingRef.current) return true;
       const index = activeRef.current;
@@ -303,9 +305,10 @@ function PagedSections({
       if (delta < 0 && viewport.scrollTop <= 1 && index > 0) edge = -1;
       if (delta > 0 && viewport.scrollTop >= maximum - 1 && index < sections.length - 1) edge = 1;
       const now = performance.now();
-      // After a page change the gesture's residual velocity is reset:
-      // outward input is swallowed for a fixed window that discarded
-      // events can never extend, then normal scrolling resumes.
+      // Landing is a hard stop: the page comes to rest at zero velocity.
+      // The crossing gesture's residual stream is dropped while it keeps
+      // arriving; scrolling resumes at the next deliberate gesture (after
+      // a quiet gap, or on the next touchstart).
       if (gesture.isSuppressed(source, now)) return true;
       if (edge === null) {
         renderCue(null);

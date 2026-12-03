@@ -15,7 +15,7 @@ Scroll normally through a page. At the start or end, a tiny clickable bar appear
 - Downward paging enters the next page at its top.
 - Upward paging enters the previous page at its bottom.
 - The scroll that reaches the edge counts toward the bar; one continuous gesture can cross.
-- After a page change the triggering gesture's residual scroll velocity is reset: input is swallowed for a fixed 250ms window that discarded input cannot extend, so fresh scrolling resumes even mid-stream. A new touch ends the window early.
+- Landing is a hard stop: after a page change the new page rests at zero scroll velocity. The crossing gesture's residual input is dropped while it keeps arriving, so the page never flings; scrolling resumes with the next deliberate gesture — after a quiet gap for wheel/keyboard, or on the next touchstart. A hard time cap guarantees the page is never starved even by a never-ending stream.
 - Reversing direction, scrolling away from the edge, or stopping cancels and decays the bar.
 - A page that fits on screen still accepts outward scrolling to change pages.
 - The sequence stops at the first and last pages, without wrapping.
