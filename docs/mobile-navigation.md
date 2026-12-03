@@ -22,7 +22,7 @@ Scroll normally through a page. At the start or end, a tiny clickable bar appear
 
 ## Index jumps and history
 
-The section index is transparent text over the page, without a panel, backdrop, border, shadow, or markers. It appears during scrolling and disappears completely after two idle seconds. Hidden navigation does not block cards beneath it. The current section is larger and bold; keyboard focus and touch interaction keep the links usable.
+The section index is transparent text over the page, without a panel, backdrop, border, shadow, or markers. On phones and other narrow screens it appears during scrolling and disappears completely after two idle seconds; hidden navigation does not block cards beneath it. From the extra-large breakpoint, where the index clears the centered column, it stays visible. The current section is larger and bold; keyboard focus and touch interaction keep the links usable.
 
 Selecting an index link opens that page at its top and adds a browser-history entry. Boundary paging updates the current fragment without adding an entry. Direct fragments such as `#hackathons` and `#work` open their section page without a full-page reload. Browser Back and Forward restore the recorded visit's reading position rather than the directional paging arrival.
 
