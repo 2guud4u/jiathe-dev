@@ -23,6 +23,17 @@ body {
   color: var(--foreground);
 }
 
+/* The mobile long-scroll document hides its scrollbar like the desktop
+   pager; desktop never scrolls the body (the pager is fixed). */
+html {
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
+}
+
 .section-pager {
   position: fixed;
   inset: 0;

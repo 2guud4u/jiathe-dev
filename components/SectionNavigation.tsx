@@ -14,7 +14,81 @@ type PageView = {
   focus: boolean;
 };
 
+const WIDE_QUERY = "(min-width: 64rem)";
+
 export function SectionNavigation({
+  sections,
+  introduction,
+}: {
+  sections: Section[];
+  introduction: ReactNode;
+}) {
+  // Desktop (>= lg) pages between sections with the boundary bar and index;
+  // narrow screens are one long document. Server renders desktop, then the
+  // live query takes over on mount and on every breakpoint change.
+  const [isWide, setIsWide] = useState(true);
+  const wideRef = useRef(true);
+  useLayoutEffect(() => {
+    const query = matchMedia(WIDE_QUERY);
+    const sync = () => {
+      if (query.matches === wideRef.current) return;
+      if (query.matches) {
+        // Entering desktop: hand the section being read to the pager.
+        const index = visibleSectionIndex(sections);
+        window.history.replaceState(
+          window.history.state, "", `#${sections[index].id}`,
+        );
+      }
+      wideRef.current = query.matches;
+      setIsWide(query.matches);
+    };
+    query.addEventListener("change", sync);
+    sync();
+    return () => query.removeEventListener("change", sync);
+  }, [sections]);
+  return isWide
+    ? <PagedSections sections={sections} introduction={introduction} />
+    : <LongScroll sections={sections} introduction={introduction} />;
+}
+
+function visibleSectionIndex(sections: Section[]): number {
+  let index = 0;
+  sections.forEach((section, i) => {
+    const heading = document.getElementById(`heading-${section.id}`);
+    if (heading && heading.getBoundingClientRect().top <= 96) index = i;
+  });
+  return index;
+}
+
+function LongScroll({
+  sections,
+  introduction,
+}: {
+  sections: Section[];
+  introduction: ReactNode;
+}) {
+  useEffect(() => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (sections.some((section) => section.id === id)) {
+      document.getElementById(id)?.scrollIntoView();
+    }
+  }, [sections]);
+  return (
+    <main className="mx-auto w-full max-w-3xl px-6 pb-24 pt-16">
+      {introduction}
+      {sections.map((section) => (
+        <section key={section.id} id={section.id} className="mt-16 scroll-mt-8">
+          <h2 id={`heading-${section.id}`} className="mb-6 text-2xl font-semibold tracking-tight">
+            {section.label}
+          </h2>
+          {section.content}
+        </section>
+      ))}
+    </main>
+  );
+}
+
+function PagedSections({
   sections,
   introduction,
 }: {
