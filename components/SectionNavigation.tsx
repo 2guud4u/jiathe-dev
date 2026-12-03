@@ -104,6 +104,7 @@ export function SectionNavigation({ sections }: { sections: Section[] }) {
   }, []);
 
   const releaseRail = () => {
+    if (!railPressed.current) return;
     railPressed.current = false;
     reveal();
   };
@@ -112,7 +113,6 @@ export function SectionNavigation({ sections }: { sections: Section[] }) {
     const container = containerRef.current;
     if (!container) return;
     const elements = Array.from(container.querySelectorAll<HTMLElement>(":scope > section"));
-    const desktopRail = window.matchMedia("(hover: hover) and (pointer: fine)");
     let frame = 0;
 
     const updateActive = () => {
@@ -129,7 +129,7 @@ export function SectionNavigation({ sections }: { sections: Section[] }) {
       if (!frame) frame = requestAnimationFrame(updateActive);
     };
     const onScroll = () => {
-      if (!desktopRail.matches) reveal();
+      reveal();
       scheduleUpdate();
     };
 
@@ -154,7 +154,7 @@ export function SectionNavigation({ sections }: { sections: Section[] }) {
       <nav
         aria-label="Sections"
         data-revealed={revealed}
-        className="section-rail fixed left-1 top-1/2 z-20 w-[5.5rem] -translate-y-1/2 xl:left-6 xl:w-40"
+        className="section-rail fixed left-3 top-1/2 z-20 w-40 -translate-y-1/2 sm:left-6"
         onPointerDown={() => {
           railPressed.current = true;
           reveal();
@@ -170,10 +170,10 @@ export function SectionNavigation({ sections }: { sections: Section[] }) {
             key={section.id}
             href={`#${section.id}`}
             aria-current={active === section.id ? "location" : undefined}
-            className="section-link relative flex min-h-11 items-center pl-2 pr-1 text-xs text-[var(--muted)] transition-colors hover:text-[var(--foreground)]"
+            className="section-link relative flex min-h-11 items-center pl-5 pr-2 text-sm text-[var(--muted)] transition-colors hover:text-[var(--foreground)]"
           >
-            <span aria-hidden="true" className="section-marker absolute left-0 h-1 w-1 rounded-full bg-current" />
-            <span className="section-label">{section.label}</span>
+            <span aria-hidden="true" className="section-marker absolute left-2 h-1 w-1 rounded-full bg-current" />
+            <span>{section.label}</span>
           </a>
         ))}
       </nav>

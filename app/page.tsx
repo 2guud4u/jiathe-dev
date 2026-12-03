@@ -74,10 +74,9 @@ function CardGrid({ cards }: { cards: Card[] }) {
 
 export default function Home() {
   return (
-    <main className="mx-auto min-h-screen w-full max-w-3xl pb-24 pl-24 pr-5 pt-16 sm:pl-28 sm:pr-8 xl:px-6 xl:pt-20">
-      <div>
+    <main className="mx-auto min-h-screen w-full max-w-3xl px-6 pb-24 pt-16 xl:pt-20">
       <p className="text-lg text-[var(--muted)]">Hey, I&apos;m</p>
-      <h1 className="mt-2 text-4xl font-bold tracking-tight sm:text-7xl md:text-8xl">
+      <h1 className="mt-2 text-6xl font-bold tracking-tight sm:text-8xl">
         <span className="font-bold">Jia</span>
         <FallingHua />
         <span className="font-normal"> Jiang.</span>
@@ -120,7 +119,6 @@ export default function Home() {
       />
 
       <ThemeToggle />
-      </div>
     </main>
   );
 }
