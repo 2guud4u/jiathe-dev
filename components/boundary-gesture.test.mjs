@@ -1,173 +1,153 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BoundaryGesture } from './boundary-gesture.ts';
+import {
+  BoundaryGesture,
+  FULL_PUSH_PX,
+  MAX_INPUT_CONTRIBUTION_PX,
+  MAX_PULL_PX,
+  RETRIGGER_MS,
+} from './boundary-gesture.ts';
 
-test('ordinary content does not accumulate a boundary push', () => {
+const SCALE = FULL_PUSH_PX / 2;
+const rounded = (push) => Math.round((1 - Math.exp(-push / SCALE)) * 1000) / 1000;
+const step = Math.min(MAX_INPUT_CONTRIBUTION_PX, FULL_PUSH_PX - 0.001);
+const eventsToCross = Math.ceil(FULL_PUSH_PX / step);
+
+/** Drive a full cross-committing push with capped per-event input. */
+const cross = (gesture, direction = 1, source = 'wheel', start = 0) => {
+  let feedback = null;
+  for (let i = 0; !feedback?.commit; i++) {
+    feedback = gesture.feed(step * direction, direction, start, source);
+    assert.ok(feedback, 'uncommitted capped input must always feed');
+  }
+  return feedback;
+};
+
+/** Feed roughly half the crossing effort without committing. */
+const halfPush = (gesture, direction = 1, source = 'wheel', start = 0) => {
+  let feedback = null;
+  do {
+    feedback = gesture.feed(step * direction, direction, start, source);
+  } while (feedback && feedback.progress < 0.4);
+  assert.ok(!feedback.commit);
+  return feedback;
+};
+
+test('ordinary content contributes nothing at no edge', () => {
   const gesture = new BoundaryGesture();
   assert.equal(gesture.feed(56, null, 0, 'wheel'), null);
   assert.equal(gesture.feed(56, null, 10, 'wheel'), null);
-  assert.deepEqual(gesture.feed(56, 1, 20, 'wheel'), {
-    direction: 1, progress: 0.5, commit: false,
-  });
 });
 
-test('a deliberate push shows a cue before committing at 112 pixels', () => {
+test('progress damps sub-linearly and the page pull tracks it', () => {
   const gesture = new BoundaryGesture();
-  assert.deepEqual(gesture.feed(28, 1, 0, 'wheel'), {
-    direction: 1, progress: 0.25, commit: false,
-  });
-  assert.deepEqual(gesture.feed(28, 1, 10, 'wheel'), {
-    direction: 1, progress: 0.5, commit: false,
-  });
-  assert.deepEqual(gesture.feed(56, 1, 20, 'wheel'), {
-    direction: 1, progress: 1, commit: true,
-  });
+  const first = gesture.feed(step / 4, 1, 0, 'wheel');
+  const second = gesture.feed(step / 4, 1, 0, 'wheel');
+  assert.ok(first && second && !first.commit && !second.commit);
+  assert.ok(second.progress - first.progress < first.progress,
+    'later input must add less progress');
+  assert.equal(first.pull, Math.round(MAX_PULL_PX * first.progress * 10) / 10);
 });
 
-test('one large wheel event cannot skip the cue', () => {
+test(`${FULL_PUSH_PX} sustained pixels crosses exactly on the last event`, () => {
   const gesture = new BoundaryGesture();
-  assert.deepEqual(gesture.feed(1000, 1, 0, 'wheel'), {
-    direction: 1, progress: 0.5, commit: false,
-  });
-  assert.deepEqual(gesture.feed(56, 1, 1, 'wheel'), {
-    direction: 1, progress: 1, commit: true,
-  });
-});
-
-test('momentum extends the lock until a complete quiet gap', () => {
-  const gesture = new BoundaryGesture();
-  gesture.feed(56, 1, 0, 'wheel');
-  gesture.feed(56, 1, 10, 'wheel');
-  for (const now of [200, 400, 600, 800, 1000]) {
-    assert.equal(gesture.feed(200, 1, now, 'wheel'), null);
+  let accumulated = 0;
+  for (let i = 0; i < eventsToCross; i++) {
+    accumulated += step;
+    const feedback = gesture.feed(step * 1, 1, 0, 'wheel');
+    assert.ok(feedback);
+    assert.equal(feedback.commit, i === eventsToCross - 1);
+    assert.equal(feedback.progress, rounded(Math.min(accumulated, FULL_PUSH_PX)));
   }
-  assert.equal(gesture.feed(56, 1, 1239, 'wheel'), null);
-  assert.deepEqual(gesture.feed(56, 1, 1479, 'wheel'), {
-    direction: 1, progress: 0.5, commit: false,
-  });
-  assert.deepEqual(gesture.feed(56, 1, 1480, 'wheel'), {
-    direction: 1, progress: 1, commit: true,
-  });
+  const last = gesture.feed(0, 1, 0, 'wheel');
+  assert.ok(!last, 'crossing consumed the push');
 });
 
-test('direction reversal cancels the old push', () => {
+test('one large wheel event cannot exceed the per-event contribution cap', () => {
   const gesture = new BoundaryGesture();
-  gesture.feed(56, 1, 0, 'wheel');
-  assert.deepEqual(gesture.feed(-28, -1, 10, 'wheel'), {
-    direction: -1, progress: 0.25, commit: false,
-  });
-  assert.deepEqual(gesture.feed(28, 1, 20, 'wheel'), {
-    direction: 1, progress: 0.25, commit: false,
-  });
+  const big = gesture.feed(FULL_PUSH_PX * 100, 1, 0, 'wheel');
+  assert.ok(big);
+  assert.equal(big.progress, rounded(Math.min(MAX_INPUT_CONTRIBUTION_PX, FULL_PUSH_PX)));
+  assert.equal(big.commit, MAX_INPUT_CONTRIBUTION_PX >= FULL_PUSH_PX);
 });
 
-test('short pages accept an immediate edge but missing adjacent pages never cue', () => {
+test('abandoned progress decays exponentially to zero', () => {
   const gesture = new BoundaryGesture();
-  assert.deepEqual(gesture.feed(-56, -1, 0, 'wheel'), {
-    direction: -1, progress: 0.5, commit: false,
-  });
-  assert.equal(gesture.feed(-56, null, 10, 'wheel'), null);
-  assert.deepEqual(gesture.feed(-56, -1, 20, 'wheel'), {
-    direction: -1, progress: 0.5, commit: false,
-  });
-  assert.equal(gesture.feed(56, -1, 30, 'wheel'), null);
+  gesture.feed(step, 1, 0, 'wheel');
+  const after = gesture.tick(500);
+  const expected = rounded(step / Math.E);
+  assert.ok(after && Math.abs(after.progress - expected) < 0.002,
+    `expected ${expected}, got ${after?.progress}`);
+  let now = 500;
+  while (gesture.tick(now)) now += 500;
+  assert.equal(gesture.tick(now), null);
 });
 
-test('partial wheel progress expires after 650 milliseconds of silence', () => {
+test('a committed wheel push suppresses changes until the fixed window ends', () => {
   const gesture = new BoundaryGesture();
-  gesture.feed(56, 1, 0, 'wheel');
-  assert.deepEqual(gesture.feed(28, 1, 650, 'wheel'), {
-    direction: 1, progress: 0.25, commit: false,
-  });
+  cross(gesture, 1, 'wheel', 0);
+  assert.equal(gesture.isSuppressed('wheel', RETRIGGER_MS - 1), true);
+  assert.equal(gesture.isSuppressed('wheel', RETRIGGER_MS), false);
 });
 
-test('touch uses actual distance and commits only once until a new touch', () => {
+test('continuous discarded wheel input cannot extend the suppression', () => {
   const gesture = new BoundaryGesture();
-  gesture.beginTouch();
-  assert.deepEqual(gesture.feed(112, 1, 0, 'touch'), {
-    direction: 1, progress: 1, commit: true,
-  });
-  assert.equal(gesture.feed(224, 1, 1000, 'touch'), null);
-  gesture.endTouch();
-  assert.equal(gesture.feed(112, 1, 2000, 'touch'), null);
-  gesture.beginTouch();
-  assert.deepEqual(gesture.feed(-112, -1, 2001, 'touch'), {
-    direction: -1, progress: 1, commit: true,
-  });
+  cross(gesture, 1, 'wheel', 0);
+  for (let now = 50; now < RETRIGGER_MS; now += 50) {
+    assert.equal(gesture.feed(step, 1, now, 'wheel'), null);
+    assert.equal(gesture.isSuppressed('wheel', now), true);
+  }
+  assert.equal(gesture.isSuppressed('wheel', RETRIGGER_MS), false);
+  const small = step / 3;
+  const feedback = gesture.feed(small, 1, RETRIGGER_MS, 'wheel');
+  assert.ok(feedback && feedback.direction === 1 && !feedback.commit,
+    'rearmed with zero progress');
+  assert.equal(feedback.progress, rounded(small),
+    'suppressed events accumulated nothing');
 });
 
-test('ending a partial touch cancels its push', () => {
+test('direction reversal restarts the push', () => {
   const gesture = new BoundaryGesture();
-  gesture.beginTouch();
-  gesture.feed(84, 1, 0, 'touch');
-  gesture.endTouch();
-  gesture.beginTouch();
-  assert.deepEqual(gesture.feed(28, 1, 10, 'touch'), {
-    direction: 1, progress: 0.25, commit: false,
-  });
+  halfPush(gesture, 1, 'wheel', 0);
+  const reversed = gesture.feed(-step / 6, -1, 10, 'wheel');
+  assert.ok(reversed && reversed.direction === -1);
+  assert.equal(reversed.progress, rounded(step / 6), 'old progress must not carry');
 });
 
-test('explicit navigation locks trailing wheel and touch input', () => {
+test('input away from the edge cancels the push', () => {
   const gesture = new BoundaryGesture();
-  gesture.feed(56, 1, 0, 'wheel');
-  gesture.lock(10);
-  assert.equal(gesture.feed(112, 1, 20, 'touch'), null);
-  gesture.endTouch();
-  assert.equal(gesture.feed(112, 1, 30, 'touch'), null);
-  assert.equal(gesture.feed(1000, 1, 200, 'wheel'), null);
-  assert.equal(gesture.feed(1000, 1, 400, 'wheel'), null);
-  assert.deepEqual(gesture.feed(56, 1, 640, 'wheel'), {
-    direction: 1, progress: 0.5, commit: false,
-  });
-  gesture.beginTouch();
-  assert.deepEqual(gesture.feed(28, 1, 650, 'touch'), {
-    direction: 1, progress: 0.25, commit: false,
-  });
+  halfPush(gesture, 1, 'wheel', 0);
+  assert.equal(gesture.feed(56, null, 10, 'wheel'), null);
+  const back = gesture.feed(step, 1, 20, 'wheel');
+  assert.equal(back?.progress, rounded(step), 'restart from zero after leaving edge');
 });
 
-test('input-source changes cancel partial pushes in both directions', () => {
+test('touch commits once and rearms on the next touchstart', () => {
   const gesture = new BoundaryGesture();
-  gesture.feed(56, 1, 0, 'wheel');
-  assert.deepEqual(gesture.feed(28, 1, 10, 'touch'), {
-    direction: 1, progress: 0.25, commit: false,
-  });
-  assert.deepEqual(gesture.feed(28, 1, 20, 'wheel'), {
-    direction: 1, progress: 0.25, commit: false,
-  });
+  gesture.beginTouch(0);
+  cross(gesture, 1, 'touch', 0);
+  assert.equal(gesture.isSuppressed('touch', 0), true);
+  assert.equal(gesture.feed(step, 1, 10, 'touch'), null);
+  gesture.beginTouch(20);
+  assert.equal(gesture.isSuppressed('touch', 20), false);
+  cross(gesture, -1, 'touch', 20);
 });
 
-test('abandoning a cue clears its push without unlocking committed momentum', () => {
+test('an abandoned touch rearms without any new touchstart', () => {
   const gesture = new BoundaryGesture();
-  gesture.feed(56, 1, 0, 'wheel');
-  gesture.cancelPush();
-  assert.deepEqual(gesture.feed(56, 1, 10, 'wheel'), {
-    direction: 1, progress: 0.5, commit: false,
-  });
-  gesture.feed(56, 1, 20, 'wheel');
-  gesture.cancelPush();
-  assert.equal(gesture.isLocked('wheel'), true);
-  assert.equal(gesture.feed(56, 1, 30, 'wheel'), null);
+  gesture.beginTouch(0);
+  cross(gesture, 1, 'touch', 0);
+  gesture.releaseTouch();
+  assert.equal(gesture.isSuppressed('touch', 0), false);
 });
 
-test('committed wheel leftovers stay locked inside the newly entered content', () => {
+test('explicit navigation suppresses both sources; touchstart rearms only touch', () => {
   const gesture = new BoundaryGesture();
-  gesture.feed(56, 1, 0, 'wheel');
-  gesture.feed(56, 1, 10, 'wheel');
-  assert.equal(gesture.isLocked('wheel'), true);
-  assert.equal(gesture.feed(56, null, 200, 'wheel'), null);
-  assert.equal(gesture.isLocked('wheel'), true);
-  assert.equal(gesture.feed(56, null, 439, 'wheel'), null);
-  assert.equal(gesture.isLocked('wheel'), true);
-  assert.equal(gesture.feed(56, null, 679, 'wheel'), null);
-  assert.equal(gesture.isLocked('wheel'), false);
-});
-
-test('explicit lock exposes both sources and a new touch rearms only touch', () => {
-  const gesture = new BoundaryGesture();
-  gesture.lock(0);
-  assert.equal(gesture.isLocked('wheel'), true);
-  assert.equal(gesture.isLocked('touch'), true);
-  gesture.beginTouch();
-  assert.equal(gesture.isLocked('touch'), false);
-  assert.equal(gesture.isLocked('wheel'), true);
+  gesture.suppress(100);
+  assert.equal(gesture.isSuppressed('wheel', 100), true);
+  assert.equal(gesture.isSuppressed('touch', 100), true);
+  gesture.beginTouch(120);
+  assert.equal(gesture.isSuppressed('touch', 120), false);
+  assert.equal(gesture.isSuppressed('wheel', 120), false,
+    'a deliberate touch ends the wheel window early');
 });

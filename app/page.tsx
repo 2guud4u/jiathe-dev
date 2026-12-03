@@ -89,7 +89,7 @@ export default function Home() {
         sections={[
           {
             id: "personal",
-            label: "Personal projects",
+            label: "Projects",
             content: <CardGrid cards={personal} />,
           },
           {

@@ -36,7 +36,6 @@ export function SectionNavigation({
   const initializedRef = useRef(false);
   const heldRef = useRef(false);
   const hideTimer = useRef<number | undefined>(undefined);
-  const cueTimer = useRef<number | undefined>(undefined);
   const historyTimer = useRef<number | undefined>(undefined);
   const handoffTimer = useRef<number | undefined>(undefined);
 
@@ -56,11 +55,6 @@ export function SectionNavigation({
   const releaseControls = () => {
     if (heldRef.current) holdControls(false);
   };
-
-  const clearCue = useCallback(() => {
-    clearTimeout(cueTimer.current);
-    setCue(null);
-  }, []);
 
   const rememberPosition = useCallback(() => {
     if (viewportRef.current && currentVisit.current && !pendingRef.current) {
@@ -93,9 +87,10 @@ export function SectionNavigation({
     if (mode !== "history" && mode !== "initial") saveVisit();
     pendingRef.current = true;
     activeRef.current = index;
-    clearCue();
+    setCue(null);
+    contentRef.current?.style.setProperty("--boundary-pull", "0px");
     if (mode !== "initial") {
-      gesture.lock(performance.now());
+      gesture.suppress(performance.now());
       reveal();
     }
     const recorded = window.history.state?.portfolioVisit as SectionVisit | undefined;
@@ -119,7 +114,7 @@ export function SectionNavigation({
       revision: current.revision + 1,
       focus: mode !== "initial",
     }));
-  }, [clearCue, gesture, reveal, saveVisit, sections, visits]);
+  }, [gesture, reveal, saveVisit, sections, visits]);
 
   useLayoutEffect(() => {
     if (initializedRef.current) return;
@@ -182,12 +177,40 @@ export function SectionNavigation({
     let touch: { id: number; x: number; y: number } | null = null;
     let touchTarget: EventTarget | null = null;
     let resumeFrame = 0;
+    let pull = 0;
+    let raf = 0;
 
     const detachTouch = () => {
       touchTarget?.removeEventListener("touchmove", onTouchMove as EventListener);
       touchTarget?.removeEventListener("touchend", onTouchEnd);
       touchTarget?.removeEventListener("touchcancel", onTouchEnd);
       touchTarget = null;
+    };
+
+    const renderCue = (next: BoundaryFeedback | null) => {
+      setCue((current) => (
+        current === null || next === null
+          ? next
+          : current.direction === next.direction
+            && current.progress === next.progress ? current : next
+      ));
+      // Pull the page against the push: downward content moves up.
+      const signed = next && !matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? -next.direction * next.pull : 0;
+      if (signed === pull) return;
+      pull = signed;
+      contentRef.current?.style.setProperty("--boundary-pull", `${pull}px`);
+    };
+
+    // Decay an abandoned push back to zero while nothing else moves it.
+    const tick = () => {
+      raf = 0;
+      const next = gesture.tick(performance.now());
+      renderCue(next);
+      if (next) scheduleTick();
+    };
+    const scheduleTick = () => {
+      if (!raf) raf = requestAnimationFrame(tick);
     };
 
     const onScroll = () => {
@@ -205,31 +228,32 @@ export function SectionNavigation({
       let edge: Direction | null = null;
       if (delta < 0 && viewport.scrollTop <= 1 && index > 0) edge = -1;
       if (delta > 0 && viewport.scrollTop >= maximum - 1 && index < sections.length - 1) edge = 1;
-      const feedback = gesture.feed(delta, edge, performance.now(), source);
-      if (feedback) {
-        clearTimeout(cueTimer.current);
-        setCue(feedback);
-        if (feedback.commit) {
-          rememberPosition();
-          pendingRef.current = true;
-          // Cancel the native pan before the touched content is replaced.
-          if (source === "touch") viewport.style.overflowY = "hidden";
-          // Paint even a one-event touch cue before starting the page handoff.
-          handoffTimer.current = window.setTimeout(() => {
-            handoffTimer.current = undefined;
-            navigate(index + feedback.direction, "boundary", feedback.direction === 1 ? 0 : "end");
-          }, 100);
-        } else {
-          cueTimer.current = window.setTimeout(() => {
-            gesture.cancelPush();
-            clearCue();
-          }, 650);
-        }
+      const now = performance.now();
+      // The post-change window blocks another page change only; the
+      // destination keeps scrolling, and ignored events never extend it.
+      if (gesture.isSuppressed(source, now)) return edge === null;
+      if (edge === null) {
+        renderCue(null);
+        gesture.cancelPush();
+        return false;
+      }
+      const feedback = gesture.feed(delta, edge, now, source);
+      if (!feedback) return true;
+      scheduleTick();
+      renderCue(feedback);
+      if (feedback.commit) {
+        rememberPosition();
+        pendingRef.current = true;
+        // Cancel the native pan before the touched content is replaced.
+        if (source === "touch") viewport.style.overflowY = "hidden";
+        // Paint the full bar before starting the page handoff.
+        handoffTimer.current = window.setTimeout(() => {
+          handoffTimer.current = undefined;
+          navigate(index + feedback.direction, "boundary", feedback.direction === 1 ? 0 : "end");
+        }, 100);
         return true;
       }
-      if (gesture.isLocked(source)) return true;
-      clearCue();
-      return edge !== null;
+      return true;
     };
 
     const onWheel = (event: WheelEvent) => {
@@ -256,8 +280,8 @@ export function SectionNavigation({
       }
       const point = event.touches[0];
       touch = { id: point.identifier, x: point.clientX, y: point.clientY };
-      gesture.beginTouch();
-      if (handoffTimer.current === undefined) clearCue();
+      gesture.beginTouch(performance.now());
+      if (handoffTimer.current === undefined) renderCue(null);
       // Touch events keep their original target even after that page is removed.
       touchTarget = event.target;
       touchTarget?.addEventListener("touchmove", onTouchMove as EventListener, { passive: false });
@@ -284,8 +308,8 @@ export function SectionNavigation({
       if (cancelledPan && event.cancelable) event.preventDefault();
       detachTouch();
       touch = null;
-      gesture.endTouch();
-      if (handoffTimer.current === undefined) clearCue();
+      gesture.releaseTouch();
+      if (handoffTimer.current === undefined) scheduleTick();
       if (cancelledPan) {
         // Keep the old native pan cancelled through the browser's release frame.
         resumeFrame = requestAnimationFrame(() => {
@@ -309,7 +333,7 @@ export function SectionNavigation({
         case "Home":
         case "End":
           event.preventDefault();
-          clearCue();
+          renderCue(null);
           reveal();
           viewport.scrollTo({ top: event.key === "Home" ? 0 : viewport.scrollHeight, behavior: "instant" });
           return;
@@ -331,12 +355,13 @@ export function SectionNavigation({
       detachTouch();
       viewport.style.overflowY = "";
       cancelAnimationFrame(resumeFrame);
+      cancelAnimationFrame(raf);
+      renderCue(null);
       clearTimeout(hideTimer.current);
-      clearTimeout(cueTimer.current);
       clearTimeout(historyTimer.current);
       clearTimeout(handoffTimer.current);
     };
-  }, [clearCue, gesture, navigate, rememberPosition, reveal, saveVisit, sections]);
+  }, [gesture, navigate, rememberPosition, reveal, saveVisit, sections]);
 
   const current = sections[view.index];
   const adjacent = cue && sections[view.index + cue.direction];
@@ -391,12 +416,27 @@ export function SectionNavigation({
       </nav>
 
       {cue && adjacent && (
-        <div className="boundary-cue" data-direction={cue.direction} role="status">
-          <span>{cue.direction === 1 ? "Next" : "Previous"} · {adjacent.label}</span>
-          <span className="boundary-cue-track" aria-hidden="true">
-            <span style={{ width: `${cue.progress * 100}%` }} />
+        <button
+          type="button"
+          data-direction={cue.direction}
+          aria-label={`${cue.direction === 1 ? "Next" : "Previous"} section: ${adjacent.label}`}
+          onClick={() => navigate(
+            view.index + cue.direction,
+            "index",
+            cue.direction === 1 ? 0 : "end",
+          )}
+          className="boundary-bar fixed left-1/2 z-40 h-10 w-44 -translate-x-1/2 cursor-pointer appearance-none border-0 bg-transparent p-0"
+        >
+          <span
+            aria-hidden="true"
+            className="boundary-bar-track block h-1 w-full overflow-hidden rounded-full bg-[var(--border)]"
+          >
+            <span
+              className="block h-full rounded-full bg-[var(--muted)] transition-[width] duration-100 ease-out"
+              style={{ width: `${Math.round(cue.progress * 100)}%` }}
+            />
           </span>
-        </div>
+        </button>
       )}
     </div>
   );

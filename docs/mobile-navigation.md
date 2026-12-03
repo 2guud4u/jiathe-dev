@@ -8,15 +8,17 @@ Cards keep their centered responsive layout, without a reserved navigation gutte
 
 ## Boundary paging
 
-Scroll normally through a page. At the start or end, a small additional outward push reveals a boundary cue naming the adjacent page and then changes pages.
+Scroll normally through a page. At the start or end, a tiny clickable bar appears at that viewport edge. Further outward input pulls the page slightly against the push and fills the bar with damped resistance: each additional input adds less, and stopping lets the progress decay back to zero. A full bar changes pages; clicking the bar jumps immediately like an index selection.
 
 - Downward paging enters the next page at its top.
 - Upward paging enters the previous page at its bottom.
-- One gesture can change pages only once; remaining momentum is ignored. Wheel input rearms after a brief quiet gap.
-- Reversing direction or abandoning a partial push cancels the cue.
+- The scroll that reaches the edge counts toward the bar; one continuous gesture can cross.
+- After a page change, the new page scrolls immediately; only another page change is suppressed for a fixed 250ms window that discarded input cannot extend. A new touch ends the wheel window early.
+- Reversing direction, scrolling away from the edge, or stopping cancels and decays the bar.
 - A page that fits on screen still accepts outward scrolling to change pages.
 - The sequence stops at the first and last pages, without wrapping.
-- Page changes use a brief directional vertical slide; reduced motion disables it.
+- The bar names the adjacent section only to screen readers; it shows no visible text.
+- Page changes use a brief directional vertical slide; reduced motion removes the slide and the page pull but keeps the bar and instant transitions.
 
 ## Index jumps and history
 
