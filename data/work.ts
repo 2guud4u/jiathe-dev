@@ -15,6 +15,7 @@ export const work: Card[] = [
     title: "Machine Learning Intern",
     description: "SentiMetrix · Remote",
     tags: ["Oct 2024 – Oct 2025"],
+    url: "https://www.sentimetrix.com/pathml",
   },
   {
     icon: Briefcase,

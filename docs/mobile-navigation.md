@@ -20,7 +20,7 @@ Scroll normally through a page. At the start or end, a tiny clickable bar appear
 - A page that fits on screen still accepts outward scrolling to change pages.
 - The sequence stops at the first and last pages, without wrapping.
 - The bar names the adjacent section only to screen readers; it shows no visible text.
-- Page changes use a brief directional vertical slide; reduced motion removes the slide and the page pull but keeps the bar and instant transitions.
+- Boundary paging starts as soon as the push completes and eases the next page into place with a 400 ms directional slide. Reduced motion removes the slide and page pull but keeps the bar and instant transitions.
 
 ## Section index and history
 

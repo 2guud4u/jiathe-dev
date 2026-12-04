@@ -11,7 +11,7 @@ type PageView = {
   position: number | "end";
   direction: Direction | 0;
   revision: number;
-  focus: boolean;
+  mode: NavigationMode;
 };
 
 const WIDE_QUERY = "(min-width: 64rem)";
@@ -96,7 +96,7 @@ function PagedSections({
   introduction: ReactNode;
 }) {
   const [view, setView] = useState<PageView>({
-    index: 0, position: 0, direction: 0, revision: 0, focus: false,
+    index: 0, position: 0, direction: 0, revision: 0, mode: "initial",
   });
   const [revealed, setRevealed] = useState(false);
   const [cue, setCue] = useState<BoundaryFeedback | null>(null);
@@ -112,7 +112,6 @@ function PagedSections({
   const heldRef = useRef(false);
   const hideTimer = useRef<number | undefined>(undefined);
   const historyTimer = useRef<number | undefined>(undefined);
-  const handoffTimer = useRef<number | undefined>(undefined);
 
   const reveal = useCallback(() => {
     setRevealed(true);
@@ -155,8 +154,6 @@ function PagedSections({
     position: number | "end" = 0,
   ) => {
     const previous = activeRef.current;
-    clearTimeout(handoffTimer.current);
-    handoffTimer.current = undefined;
     clearTimeout(historyTimer.current);
     pendingRef.current = false;
     if (mode !== "history" && mode !== "initial") saveVisit();
@@ -187,7 +184,7 @@ function PagedSections({
       index, position,
       direction: mode === "initial" ? 0 : index >= previous ? 1 : -1,
       revision: current.revision + 1,
-      focus: mode !== "initial",
+      mode,
     }));
   }, [gesture, reveal, saveVisit, sections, visits]);
 
@@ -210,14 +207,14 @@ function PagedSections({
     });
     pendingRef.current = false;
     saveVisit();
-    if (view.focus) viewport.focus({ preventScroll: true });
+    if (view.mode !== "initial") viewport.focus({ preventScroll: true });
     if (!view.direction || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const animation = content.animate(
       [
         { transform: `translateY(${view.direction * 48}px)`, opacity: 0.65 },
         { transform: "translateY(0)", opacity: 1 },
       ],
-      { duration: 220, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" },
+      { duration: view.mode === "boundary" ? 400 : 220, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" },
     );
     return () => animation.cancel();
   }, [saveVisit, view]);
@@ -318,18 +315,12 @@ function PagedSections({
       const feedback = gesture.feed(delta, edge, now, source);
       if (!feedback) return true;
       scheduleTick();
-      renderCue(feedback);
       if (feedback.commit) {
-        rememberPosition();
-        pendingRef.current = true;
         // Cancel the native pan before the touched content is replaced.
         if (source === "touch") viewport.style.overflowY = "hidden";
-        // Paint the full bar before starting the page handoff.
-        handoffTimer.current = window.setTimeout(() => {
-          handoffTimer.current = undefined;
-          navigate(index + feedback.direction, "boundary", feedback.direction === 1 ? 0 : "end");
-        }, 100);
-        return true;
+        navigate(index + feedback.direction, "boundary", feedback.direction === 1 ? 0 : "end");
+      } else {
+        renderCue(feedback);
       }
       return true;
     };
@@ -359,7 +350,7 @@ function PagedSections({
       const point = event.touches[0];
       touch = { id: point.identifier, x: point.clientX, y: point.clientY };
       gesture.beginTouch(performance.now());
-      if (handoffTimer.current === undefined) renderCue(null);
+      renderCue(null);
       // Touch events keep their original target even after that page is removed.
       touchTarget = event.target;
       touchTarget?.addEventListener("touchmove", onTouchMove as EventListener, { passive: false });
@@ -387,7 +378,7 @@ function PagedSections({
       detachTouch();
       touch = null;
       gesture.releaseTouch();
-      if (handoffTimer.current === undefined) scheduleTick();
+      scheduleTick();
       if (cancelledPan) {
         // Keep the old native pan cancelled through the browser's release frame.
         resumeFrame = requestAnimationFrame(() => {
@@ -437,7 +428,6 @@ function PagedSections({
       renderCue(null);
       clearTimeout(hideTimer.current);
       clearTimeout(historyTimer.current);
-      clearTimeout(handoffTimer.current);
     };
   }, [gesture, navigate, rememberPosition, reveal, saveVisit, sections]);
 
