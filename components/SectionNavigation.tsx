@@ -411,6 +411,14 @@ function PagedSections({
       event.preventDefault();
       if (!applyInput(delta, "wheel")) viewport.scrollBy({ top: delta, behavior: "instant" });
     };
+    // Navigation focuses the viewport from script, which browsers may mark
+    // :focus-visible even after wheel or touch paging. Record the last input
+    // kind so the CSS ring only draws for keyboard users.
+    const markInput = (event: Event) => {
+      viewport.dataset.input = event.type === "keydown" ? "keyboard" : "pointer";
+    };
+    const modalityEvents = ["keydown", "pointerdown", "wheel", "touchstart"] as const;
+    for (const type of modalityEvents) window.addEventListener(type, markInput, { capture: true, passive: true });
 
     viewport.addEventListener("scroll", onScroll, { passive: true });
     viewport.addEventListener("touchstart", onTouchStart, { passive: true });
@@ -421,6 +429,7 @@ function PagedSections({
       viewport.removeEventListener("touchstart", onTouchStart);
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("keydown", onKeyDown);
+      for (const type of modalityEvents) window.removeEventListener(type, markInput, { capture: true });
       detachTouch();
       viewport.style.overflowY = "";
       cancelAnimationFrame(resumeFrame);
@@ -441,7 +450,7 @@ function PagedSections({
         id="section-viewport"
         tabIndex={0}
         aria-labelledby={`heading-${current.id}`}
-        className="section-viewport focus:outline-none"
+        className="section-viewport"
       >
         <div ref={contentRef} className="section-page mx-auto min-h-full w-full max-w-3xl px-6 pb-24 pt-16 xl:pt-20" data-page={current.id}>
           {view.index === 0 && introduction}
@@ -497,10 +506,10 @@ function PagedSections({
         >
           <span
             aria-hidden="true"
-            className="boundary-bar-track block h-1 w-full overflow-hidden rounded-full bg-[var(--border)]"
+            className="boundary-bar-track block h-1 w-full overflow-hidden rounded-full bg-[var(--track)]"
           >
             <span
-              className="block h-full rounded-full bg-[var(--muted)] transition-[width] duration-100 ease-out"
+              className="block h-full rounded-full bg-[var(--foreground)] transition-[width] duration-100 ease-out"
               style={{ width: `${Math.round(cue.progress * 100)}%` }}
             />
           </span>

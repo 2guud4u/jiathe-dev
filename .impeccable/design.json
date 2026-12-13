@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T03:00:00Z",
+  "title": "Design System: jiathe.dev",
+  "extensions": {
+    "colorMeta": {
+      "parchment": { "role": "neutral", "displayName": "Parchment", "canonical": "#f5ecd7", "tonalRamp": ["#2a2118", "#4a3a28", "#6b5d4f", "#9c8a70", "#c4b28e", "#ede0c4", "#f5ecd7", "#faf5e9"] },
+      "card-sand": { "role": "neutral", "displayName": "Card Sand", "canonical": "#ede0c4", "tonalRamp": ["#2a2118", "#4a3a28", "#6b5d4f", "#9c8a70", "#c4b28e", "#e0cfaa", "#ede0c4", "#f7f0dd"] },
+      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "#2a2118", "tonalRamp": ["#14100b", "#2a2118", "#3d3125", "#574838", "#7a6a56", "#a3937e", "#cdc0ac", "#f0e9dd"] },
+      "sepia-muted": { "role": "neutral", "displayName": "Sepia Muted", "canonical": "#6b5d4f", "tonalRamp": ["#2a2118", "#4a3f33", "#6b5d4f", "#8a7a68", "#a99a86", "#c8bba8", "#e4dccb", "#f5f0e6"] },
+      "sepia-border": { "role": "neutral", "displayName": "Sepia Border", "canonical": "#e0cfaa", "tonalRamp": ["#6b5d4f", "#8a7a68", "#a99a86", "#c4b28e", "#d6c49e", "#e0cfaa", "#ebe0c6", "#f6efdd"] },
+      "crt-black": { "role": "neutral", "displayName": "CRT Black", "canonical": "#060a06", "tonalRamp": ["#060a06", "#0d140d", "#1c3325", "#2d4a36", "#4d7a5a", "#7ba888", "#a9d1b4", "#d7edad"] },
+      "tube-black": { "role": "neutral", "displayName": "Tube Black", "canonical": "#0d140d", "tonalRamp": ["#060a06", "#0d140d", "#1c3325", "#2d4a36", "#4d7a5a", "#7ba888", "#a9d1b4", "#d7edad"] },
+      "phosphor": { "role": "primary", "displayName": "Phosphor", "canonical": "#4ade80", "tonalRamp": ["#0a2818", "#124a2c", "#1d6e43", "#2a9660", "#4ade80", "#7fe8a4", "#aef2c4", "#d9fae5"] },
+      "phosphor-dim": { "role": "secondary", "displayName": "Phosphor Dim", "canonical": "#5f8a6b", "tonalRamp": ["#0d140d", "#1c3325", "#2d4a36", "#3d6347", "#5f8a6b", "#7ba888", "#a9d1b4", "#d7edad"] },
+      "dash-green": { "role": "secondary", "displayName": "Dash Green", "canonical": "#1c3325", "tonalRamp": ["#060a06", "#0d140d", "#1c3325", "#2d4a36", "#4d7a5a", "#7ba888", "#a9d1b4", "#d7edad"] },
+      "sepia-track": { "role": "neutral", "displayName": "Sepia Track", "canonical": "#958165", "tonalRamp": ["#2a2118", "#4a3f33", "#6b5d4f", "#958165", "#a99a86", "#c8bba8", "#e4dccb", "#f5f0e6"] },
+      "phosphor-track": { "role": "secondary", "displayName": "Phosphor Track", "canonical": "#436b4d", "tonalRamp": ["#060a06", "#0d140d", "#1c3325", "#2d4a36", "#436b4d", "#7ba888", "#a9d1b4", "#d7edad"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "The name only. Single largest element; nothing competes with it." },
+      "headline": { "displayName": "Headline", "purpose": "Section labels: Projects, Hackathons, Education, Work, About me." },
+      "title": { "displayName": "Title", "purpose": "Card titles." },
+      "body": { "displayName": "Body", "purpose": "Card descriptions, muted." },
+      "label": { "displayName": "Label", "purpose": "Chips and nav links; never uppercase." }
+    },
+    "shadows": [
+      { "name": "card-hover-lift", "value": "0 8px 24px rgba(42, 33, 24, 0.12)", "purpose": "Light-mode hover only: the paper lifts off the page. Never a resting shadow." },
+      { "name": "neon-glow", "value": "0 0 16px rgba(74, 222, 128, 0.22), 0 0 48px rgba(74, 222, 128, 0.09)", "purpose": "Dark-mode link-card hover only: the tube catching power. Never at rest." }
+    ],
+    "motion": [
+      { "name": "card-enter", "value": "card-enter 0.5s cubic-bezier(0.21, 0.6, 0.36, 1) var(--stagger, 0ms) forwards", "purpose": "Light-mode card entrance: staggered 100ms-per-card fade-up. Static under reduced motion." },
+      { "name": "neon-power", "value": "neon-power 1.4s cubic-bezier(0.21, 0.6, 0.36, 1) var(--stagger, 0ms) forwards", "purpose": "Dark-mode card entrance: flickers on like a sign catching power (opacity only, no glow)." },
+      { "name": "neon-dead", "value": "neon-dead 3s linear forwards", "purpose": "FallingHua signature: the 'hua' flickers in and out, mostly out, then hangs and falls." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px", "purpose": "Card grid goes two columns." },
+      { "name": "lg-grid", "value": "1024px", "purpose": "Card grid goes three columns." },
+      { "name": "lg", "value": "1024px", "purpose": "Section pager replaces Long Scroll (WIDE_QUERY is 64rem)." },
+      { "name": "xl", "value": "1280px", "purpose": "Section index rail stays visible without hover." }
+    ]
+  },
+  "components": [
+    {
+      "name": "Card (light)",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Parchment-on-paper card: sand surface, sepia border, flat at rest, lifts on hover.",
+      "html": "<a class=\"ds-card\" href=\"#\"><div style=\"display:flex;justify-content:space-between\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#6b5d4f\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"/><path d=\"m2 8 20\"/></svg><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#6b5d4f\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M7 17 17 7\"/><path d=\"M7 7h10v10\"/></svg></div><h3 class=\"ds-card-title\">Risky Reign</h3><p class=\"ds-card-desc\">Child of Settlers of Catan and Risk</p><ul class=\"ds-chips\"><li class=\"ds-chip\">Beta</li></ul></a>",
+      "css": ".ds-card { display:block; text-decoration:none; color:#2a2118; background:#ede0c4; border:1px solid #e0cfaa; border-radius:12px; padding:20px; transition:border-color .15s, box-shadow .15s, transform .15s; } .ds-card:hover { border-color:#6b5d4f; box-shadow:0 8px 24px rgba(42,33,24,0.12); transform:translateY(-2px); } .ds-card:focus-visible { outline:2px solid #6b5d4f; outline-offset:2px; } .ds-card-title { margin-top:16px; font-size:1rem; font-weight:600; color:#2a2118; } .ds-card-desc { margin-top:4px; font-size:.875rem; color:#6b5d4f; } .ds-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; list-style:none; padding:0; } .ds-chip { border:1px solid #e0cfaa; border-radius:9999px; padding:2px 8px; font-size:.75rem; color:#6b5d4f; }"
+    },
+    {
+      "name": "Card (dark)",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Tube-black card on CRT black: phosphor text, neon glow on hover, dashed variant for dark-only cards.",
+      "html": "<a class=\"ds-card-dark\" href=\"#\"><div style=\"display:flex;justify-content:space-between\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#4d7a5a\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"/><path d=\"m2 8 20\"/></svg><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#4d7a5a\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M7 17 17 7\"/><path d=\"M7 7h10v10\"/></svg></div><h3 class=\"ds-card-dark-title\">Slop Battlegrounds</h3><p class=\"ds-card-dark-desc\">Generate and Bet on your Slop Creations</p><ul class=\"ds-chips-dark\"><li class=\"ds-chip-dark\">WIP</li></ul></a>",
+      "css": ".ds-card-dark { display:block; text-decoration:none; color:#4ade80; background:#0d140d; border:1px solid transparent; border-radius:12px; padding:20px; transition:box-shadow .3s, border-color .15s; } .ds-card-dark:hover { box-shadow:0 0 16px rgba(74,222,128,0.22), 0 0 48px rgba(74,222,128,0.09); } .ds-card-dark:focus-visible { outline:2px solid #4d7a5a; outline-offset:2px; } .ds-card-dark.ds-dashed { background-image:url(\"data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='12' stroke='%231c3325' stroke-width='3' stroke-dasharray='16 8'/%3e%3c/svg%3e\"); } .ds-card-dark.ds-dashed:hover { background-image:url(\"data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='12' stroke='%234d7a5a' stroke-width='3' stroke-dasharray='16 8'/%3e%3c/svg%3e\"); } .ds-card-dark-title { margin-top:16px; font-size:1rem; font-weight:600; color:#4ade80; } .ds-card-dark-desc { margin-top:4px; font-size:.875rem; color:#4d7a5a; } .ds-chips-dark { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; list-style:none; padding:0; } .ds-chip-dark { border:1px solid #1c3325; border-radius:9999px; padding:2px 8px; font-size:.75rem; color:#4d7a5a; }"
+    },
+    {
+      "name": "Theme Toggle",
+      "kind": "custom",
+      "refersTo": "theme-toggle",
+      "description": "Floating circular button, fixed bottom-right; sun in dark mode, moon in light.",
+      "html": "<button class=\"ds-toggle\" aria-label=\"Switch to dark mode\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"/></svg></button>",
+      "css": ".ds-toggle { position:fixed; right:24px; bottom:24px; width:44px; height:44px; display:flex; align-items:center; justify-content:center; border:1px solid #e0cfaa; border-radius:9999px; background:#ede0c4; color:#6b5d4f; cursor:pointer; transition:color .15s; } .ds-toggle:hover { color:#2a2118; } .ds-toggle:focus-visible { outline:2px solid #6b5d4f; outline-offset:2px; }"
+    },
+    {
+      "name": "Section Index Link",
+      "kind": "nav",
+      "refersTo": "chip",
+      "description": "Desktop floating rail link; the current section jumps to foreground, 20px, weight 600.",
+      "html": "<nav class=\"ds-rail\"><a class=\"ds-rail-link\" href=\"#personal\">Projects</a><a class=\"ds-rail-link\" href=\"#hackathons\" aria-current=\"page\">Hackathons</a><a class=\"ds-rail-link\" href=\"#education\">Education</a></nav>",
+      "css": ".ds-rail { position:fixed; left:24px; top:50%; transform:translateY(-50%); width:176px; display:flex; flex-direction:column; } .ds-rail-link { display:flex; align-items:center; min-height:44px; padding-right:8px; font-size:.875rem; color:#6b5d4f; text-decoration:none; transition:color .15s; } .ds-rail-link:hover { color:#2a2118; } .ds-rail-link:focus-visible { outline:2px solid currentColor; outline-offset:-2px; border-radius:9999px; } .ds-rail-link[aria-current=\"page\"] { color:#2a2118; font-size:1.25rem; font-weight:600; }"
+    },
+    {
+      "name": "Boundary Bar",
+      "kind": "custom",
+      "refersTo": "chip",
+      "description": "Viewport-edge meter for Boundary Paging: damped fill on outward scroll, full bar or click pages.",
+      "html": "<button class=\"ds-boundary\" aria-label=\"Next section\"><span class=\"ds-boundary-track\"><span class=\"ds-boundary-fill\" style=\"width:40%\"></span></span></button>",
+      "css": ".ds-boundary { position:fixed; left:50%; bottom:12px; transform:translateX(-50%); width:176px; height:40px; border:0; background:transparent; padding:0; cursor:pointer; } .ds-boundary:focus-visible { outline:2px solid #6b5d4f; outline-offset:4px; border-radius:9999px; } .ds-boundary-track { display:block; height:4px; width:100%; overflow:hidden; border-radius:9999px; background:#958165; } .ds-boundary-fill { display:block; height:100%; border-radius:9999px; background:#2a2118; transition:width .1s ease-out; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Letterpress and the Terminal Room — one journal, two lights.",
+    "overview": "The site is a personal journal of shipped work. Light mode is the letterpress side of it: aged parchment paper, ink-dark text, sepia strokes — handmade, warm, quiet. Dark mode is the terminal-room side: CRT black, phosphor green type, a card entrance that flickers on like a sign catching power. The same content, the same layout, the same cards; only the material changes. The user asked for both worlds to coexist: letterpress craft in light, backroom arcade hacker in dark.\n\nThe system is minimal by decision, not by absence: \"simple is good\" is a confirmed brand note. Density is generous — one centered column, three cards per row on wide screens, nothing competing with the work itself. Motion exists in exactly two places: the staggered card entrance and the FallingHua signature (the \"hua\" in the name dies like a neon tube in dark mode, hangs, falls, and can be dragged back to life). Both respect prefers-reduced-motion.",
+    "keyCharacteristics": [
+      "Two themes, two complete identities, one layout — the theme swap never changes structure.",
+      "Flat by default; depth appears only as a response to hover or focus.",
+      "System font stack; hierarchy comes from weight and size, never from a display face.",
+      "Green is the only accent in the entire system, and only in dark mode."
+    ],
+    "rules": [
+      { "name": "The One Palette Rule", "body": "Light mode never uses green; dark mode never uses parchment or any warm tone. A component may switch material between themes but never mixes them — the theme swap is a complete material change, not a tint.", "section": "colors" },
+      { "name": "The Paper-on-Paper Rule", "body": "In light mode, surfaces sit one step deeper than the page (Card Sand on Parchment). Depth comes from tone, never from shadow at rest.", "section": "colors" },
+      { "name": "The Weight-Not-Decoration Rule", "body": "Emphasis is weight and size only. No italics-as-emphasis, no letterpress serifs, no gradient or glowing text outside the established neon animations.", "section": "typography" },
+      { "name": "The Flat-By-Default Rule", "body": "No element carries a shadow at rest, in either theme. Depth is a verb: it happens on hover or focus of something you can act on, and nowhere else.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do keep the theme swap a complete material change: parchment/ink/sepia in light, black/phosphor in dark, never mixed.",
+      "Do let green stay scarce — the only accent in the system, dark-mode only, ≤10% of a screen by weight.",
+      "Do keep cards flat at rest; depth appears only on hover or focus of link cards.",
+      "Do preserve the boundary-gesture navigation and its reduced-motion fallbacks; they are tested product mechanisms, not decoration.",
+      "Do keep prefers-reduced-motion honored for every animation, including the card entrance and FallingHua."
+    ],
+    "donts": [
+      "Don't introduce a second accent color, gradient text, or glassmorphism — the anti-references are corporate SaaS, stark minimalism, and flashy neon-everywhere.",
+      "Don't add display fonts or letterpress serifs; hierarchy is weight and size on the system stack.",
+      "Don't give any element a resting shadow.",
+      "Don't add animation beyond the two established signatures (card entrance, FallingHua) without a product reason.",
+      "Don't break the two-mode contract: desktop pages, mobile long-scrolls; the index and boundary bar are desktop-only."
+    ]
+  }
+}

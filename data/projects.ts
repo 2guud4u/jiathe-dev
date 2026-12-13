@@ -7,6 +7,7 @@ import {
   Notebook,
   Pickaxe,
   Pin,
+  Satellite,
   Swords,
   TrendingUp,
   WandSparkles,
@@ -47,6 +48,13 @@ export const personal: Card[] = [
 ];
 
 export const hackathons: Card[] = [
+  {
+    icon: Satellite,
+    title: "Autonomous Space Program",
+    description: "Designed agent swarm to autonomously manage economy and rockets. We had 3 satelites in orbit by the end of the hackathon!",
+    tags: ["Durable", "Microsoft", "Anthropic"],
+    url: "https://github.com/noelthomas-dev/DurableSwarm"
+  },
   {
     icon: Network,
     title: "WhoTo@",
@@ -94,6 +102,4 @@ export const hackathons: Card[] = [
     tags: ["Cal Poly Hackathon 2021"],
     url: "https://github.com/2guud4u/hangman_game"
   },
-
-  
 ];

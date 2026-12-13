@@ -17,7 +17,7 @@ function CardGrid({ cards }: { cards: Card[] }) {
     );
   }
   return (
-    <div className="grid gap-4 sm:grid-cols-3">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {cards.map((card, i) => {
         const Icon = card.icon;
         const inner = (
@@ -46,9 +46,9 @@ function CardGrid({ cards }: { cards: Card[] }) {
             )}
           </>
         );
-        const classes = `card-enter group rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 transition-colors ${
+        const classes = `card card-enter group rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 transition-[border-color,box-shadow,translate] ${
           card.darkOnly ? "card-dashed hidden dark:block" : ""
-        } ${card.url ? "hover:border-[var(--muted)]" : ""}`;
+        } ${card.url ? "hover:border-[var(--muted)] hover:shadow-[0_8px_24px_rgba(42,33,24,0.12)] hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--muted)]" : ""}`;
         const stagger = { ["--stagger" as string]: `${i * 100}ms` };
 
         return card.url ? (
