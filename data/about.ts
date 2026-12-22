@@ -40,6 +40,7 @@ export const about: Card[] = [
     title: "Twitter",
     description: "My tweets",
     tags: ["X"],
+    url: "https://x.com/ucchigf"
   },
   {
     icon: Code2,
